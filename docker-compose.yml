@@ -1,0 +1,24 @@
+# Ravaa Creative eRapor Helper — versi web (container)
+# Akses: http://localhost:8777/
+#
+# Kredensial database ada di file `.env` di folder ini (tidak ikut git).
+# Salin dari `.env.example` bila belum ada.
+services:
+  ravaa-erapor-web:
+    build: .
+    image: ravaa-erapor-web:2.20
+    container_name: ravaa-erapor-web
+    restart: unless-stopped
+    ports:
+      - "8777:8777"
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Jakarta
+      HOST: 0.0.0.0
+      PORT: "8777"
+      LOG_FILE: /app/logs/app.log
+      # jeda antar baris proses Tarik Alamat (detik)
+      TARIK_SLEEP: "0.05"
+    volumes:
+      - ./logs:/app/logs

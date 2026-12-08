@@ -1,0 +1,103 @@
+# Ravaa Creative eRapor Helper v2.20 — Versi Web
+
+Pengganti web dari aplikasi Windows `BagMedia_eRapor_Helper_v2.20.exe`.
+**GUI frontend asli dipertahankan identik**, backend (SQL + semua pesan)
+diimplementasi ulang sebagai server web, dijalankan sebagai container
+di home server dan diakses via LAN.
+
+## Akses
+
+```
+http://localhost:8777/
+```
+
+Ganti `localhost` dengan hostname server jika aplikasi diakses dari perangkat lain.
+
+> `static/index.html` **tidak bisa** dibuka lewat `file://` — hanya lewat
+> server web seperti alamat di atas.
+
+## Struktur
+
+| Path | Isi |
+|---|---|
+| `main.py` | Server FastAPI: endpoint `/api/method/<Nama>` (pengganti binding Go) + `/api/events` (SSE pengganti `runtime.EventsOnMultiple`) |
+| `ops.py` | Seluruh logika fitur — SQL & pesan identik dengan binary asli |
+| `db.py` | Koneksi psycopg2, sanitasi JSON, bus event, log `[%s] [%s] %s` |
+| `config.py` | DSN, port, branding, `TARIK_SLEEP` |
+| `static/` | 217 file frontend hasil ekstrak dari `.exe` (sudah di-brand Ravaa Creative) + `shim.js` |
+| `static/shim.js` | Shim `window.go.main.App.*` & `window.runtime.EventsOnMultiple` (disuntik di `index.html` sebelum bundle) |
+| `analysis/` | Hasil rekayasa balik dan tangkapan layar uji UI (lokal, tidak di-commit) |
+| `tools/` | Skrip ekstrak & uji (`probe_db`, `probe_e2e`, `probe_write`, `probe_ui`) |
+| `backups/` | Cadangan `pg_dump` (lokal, tidak di-commit) |
+
+## Konfigurasi `.env`
+
+Kredensial database **tidak ikut di-commit** (repo publik). Salin contohnya lalu isi nilai asli:
+
+```bash
+cp .env.example .env    # lalu edit ERAPOR_DSN / DAPODIK_DSN
+```
+
+`config.py` memuat `.env` otomatis; `docker-compose.yml` menyuntikkannya lewat `env_file`.
+Tanpa `.env`, aplikasi tetap jalan tapi memakai DSN default `127.0.0.1` (tidak akan menemukan database).
+
+## Menjalankan
+
+### Lokal
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py          # http://127.0.0.1:8777/
+```
+
+### Container
+
+```bash
+rsync -az --exclude '.venv' --exclude 'backups' ./ user@server:~/ravaa-erapor-web/
+ssh user@server 'cd ~/ravaa-erapor-web && docker compose up -d --build'
+# berhentikan:  docker compose down
+# lihat log:    docker logs -f ravaa-erapor-web  (atau lihat logs/app.log)
+```
+
+> Di server, file `.env` sudah dibuat terpisah (tidak ikut git). Pastikan ada
+> sebelum `docker compose up`.
+
+Container membuka port **8777**. Atur DSN database melalui file `.env` sesuai lingkungan:
+
+* `ERAPOR_DSN` untuk database e-Rapor.
+* `DAPODIK_DSN` untuk database Dapodik.
+
+## Backup & restore database (WAJIB sebelum uji perubahan data)
+
+```bash
+# backup (tanpa pg_dump lokal -> pakai container database)
+ssh user@server "docker exec <database-container> pg_dump -h 127.0.0.1 -p <database-port> \
+  -U postgres -d <database-name> -Fc" > backups/erapor_$(date +%Y%m%d_%H%M).dump
+
+# restore
+cat backups/erapor_YYYYMMDD_HHMM.dump | ssh user@server \
+  "docker exec -i <database-container> pg_restore -h 127.0.0.1 -p <database-port> -U postgres \
+   -d <database-name> --clean --if-exists"
+```
+
+## Perbedaan dari versi Windows
+
+* **Lisensi dihapus total** — `GetAppInfo` selalu `expired:false`
+  (tidak ada layar "Masa Berlaku Aplikasi Habis").
+* Branding **Ravaa Creative** (title, footer, QRIS, gambar).
+* `OpenDownloadPage` tetap membuka URL unduhan bawaan.
+* Login: hash asli terverifikasi `sha512(hex(sha512(password)) + salt)`.
+* Semua `tahun_ajaran_id` memakai **4 karakter pertama** `semester_id`
+  (`20261` → `2026`), persis perilaku binary.
+
+## Hasil uji
+
+* `tools/probe_e2e.py` — semua metode baca (murid 299, guru 18, kelas 18, pembelajaran 131, dashboard 18/299/11/131).
+* `tools/probe_write.py` — seluruh jalur tulis (edit murid, status anak,
+  alamat ortu, guru lokal, wali kelas, mapel, pindah kelas) **lulus** dan
+  datanya dikembalikan ke kondisi semula.
+* `tools/probe_ui.py` — Chrome headless: login + 7 tab, **tanpa error JS** (tangkapan layar di `analysis/ui/`).
+* `tools/test_tarik_local.py` — Tarik Alamat end-to-end di Postgres semu
+  (docker): query 3 level wilayah → `UPDATE tabel_siswa` → 5 event
+  `tarik-alamat-progress` diterima **EventSource browser** → 100% (LULUS).
