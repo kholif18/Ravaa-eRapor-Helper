@@ -1,9 +1,13 @@
-# Ravaa Creative eRapor Helper v2.20 — Versi Web
+# Ravaa eRapor Helper v2.20 — Versi Web
 
 Pengganti web dari aplikasi Windows `BagMedia_eRapor_Helper_v2.20.exe`.
 **GUI frontend asli dipertahankan identik**, backend (SQL + semua pesan)
 diimplementasi ulang sebagai server web, dijalankan sebagai container
 di home server dan diakses via LAN.
+
+> 🆕 **Baru pertama kali memasang?** Ikuti **[INSTALL.md](INSTALL.md)** — panduan
+> dari nol: pasang Docker → unduh → isi `.env` → sambung ke e-Rapor → cek koneksi,
+> ditulis untuk pengguna awam.
 
 ## Akses
 
@@ -41,6 +45,32 @@ cp .env.example .env    # lalu edit ERAPOR_DSN / DAPODIK_DSN
 `config.py` memuat `.env` otomatis; `docker-compose.yml` menyuntikkannya lewat `env_file`.
 Tanpa `.env`, aplikasi tetap jalan tapi memakai DSN default `127.0.0.1` (tidak akan menemukan database).
 
+### Menyambung ke bundle [e-Rapor SMP (Linux/Docker)](https://github.com/kholif18/erapor-smp-vlinux)
+
+Bundle e-Rapor membuka **jaringan Docker `erapor`**, dan `docker-compose.yml` repo ini
+sudah bergabung ke jaringan tersebut (eksternal). Cukup isi satu baris:
+
+```env
+ERAPOR_DSN=host=erapor-db port=55575 user=postgres password='rsp_2025*dev_rebornrapor#' dbname=dbraporkemdikbud25
+```
+
+| Bagian | Nilai | Keterangan |
+|--------|-------|------------|
+| `host` | `erapor-db` | Nama container DB e-Rapor (container-to-container).<br>Ganti `127.0.0.1` bila helper dijalankan di atas host. |
+| `port` | `55575` | Port PostgreSQL e-Rapor |
+| `user` | `postgres` | `POSTGRES_USER` e-Rapor |
+| `password` | `rsp_2025*dev_rebornrapor#` | `POSTGRES_PASSWORD` e-Rapor — ganti bila Anda mengubahnya |
+| `dbname` | `dbraporkemdikbud25` | `POSTGRES_DB` e-Rapor |
+
+Prasyarat: bundle e-Rapor sudah jalan (`./run.sh`) sehingga jaringan `erapor` ada.
+
+**Uji koneksi:** buka `http://localhost:8777` — bila dropdown **Sekolah** dan
+**Semester** terisi (bukan *"Memuat data sekolah..."*), helper sudah tersambung
+dan bisa login dengan akun e-Rapor (`administrator` / `administrator`).
+
+`DAPODIK_DSN` **opsional** — hanya dipakai fitur *Tarik Alamat Dapodik*;
+bundle e-Rapor tidak menyertakan database Dapodik.
+
 ## Menjalankan
 
 ### Lokal
@@ -54,10 +84,10 @@ python3 -m venv .venv
 ### Container
 
 ```bash
-rsync -az --exclude '.venv' --exclude 'backups' ./ user@server:~/ravaa-erapor-web/
-ssh user@server 'cd ~/ravaa-erapor-web && docker compose up -d --build'
+rsync -az --exclude '.venv' --exclude 'backups' ./ user@server:~/ravaa-erapor-helper/
+ssh user@server 'cd ~/ravaa-erapor-helper && docker compose up -d --build'
 # berhentikan:  docker compose down
-# lihat log:    docker logs -f ravaa-erapor-web  (atau lihat logs/app.log)
+# lihat log:    docker logs -f ravaa-erapor-helper  (atau lihat logs/app.log)
 ```
 
 > Di server, file `.env` sudah dibuat terpisah (tidak ikut git). Pastikan ada
@@ -85,7 +115,8 @@ cat backups/erapor_YYYYMMDD_HHMM.dump | ssh user@server \
 
 * **Lisensi dihapus total** — `GetAppInfo` selalu `expired:false`
   (tidak ada layar "Masa Berlaku Aplikasi Habis").
-* Branding **Ravaa Creative** (title, footer, QRIS, gambar).
+* Branding **Ravaa** — nama aplikasi `Ravaa eRapor Helper` (title, heading,
+  navbar), plus QRIS, gambar, dan footer.
 * `OpenDownloadPage` tetap membuka URL unduhan bawaan.
 * Login: hash asli terverifikasi `sha512(hex(sha512(password)) + salt)`.
 * Semua `tahun_ajaran_id` memakai **4 karakter pertama** `semester_id`

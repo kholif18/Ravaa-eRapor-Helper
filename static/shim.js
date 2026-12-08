@@ -1,5 +1,5 @@
 /*
- * Shim Wails runtime untuk Ravaa Creative eRapor Helper (versi web).
+ * Shim Wails runtime untuk Ravaa eRapor Helper (versi web).
  *
  * Frontend asli memanggil:
  *   window.go.main.App.<Metode>(...args)   -> binding Go -> diganti fetch ke backend

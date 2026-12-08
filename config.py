@@ -1,4 +1,4 @@
-"""Konfigurasi aplikasi Ravaa Creative eRapor Helper (versi web).
+"""Konfigurasi aplikasi Ravaa eRapor Helper (versi web).
 
 Nilai rahasia (DSN database) diambil dari environment, atau dari file
 `.env` di folder yang sama (file `.env` tidak ikut di-commit ke git —
@@ -36,7 +36,7 @@ def _load_env_file(path: str) -> None:
 _load_env_file(os.path.join(BASE_DIR, ".env"))
 
 VERSION = "v2.20"
-APP_TITLE = "Ravaa Creative eRapor Helper"
+APP_TITLE = "Ravaa eRapor Helper"
 DOWNLOAD_URL = "https://smpn4kertosono.sch.id/bagmedia/"
 
 # DSN database e-Rapor (container erapor-db / postgres:14)

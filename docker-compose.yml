@@ -1,13 +1,13 @@
-# Ravaa Creative eRapor Helper — versi web (container)
+# Ravaa eRapor Helper — versi web (container)
 # Akses: http://localhost:8777/
 #
 # Kredensial database ada di file `.env` di folder ini (tidak ikut git).
 # Salin dari `.env.example` bila belum ada.
 services:
-  ravaa-erapor-web:
+  ravaa-erapor-helper:
     build: .
-    image: ravaa-erapor-web:2.20
-    container_name: ravaa-erapor-web
+    image: ravaa-erapor-helper:2.20
+    container_name: ravaa-erapor-helper
     restart: unless-stopped
     ports:
       - "8777:8777"
@@ -22,3 +22,15 @@ services:
       TARIK_SLEEP: "0.05"
     volumes:
       - ./logs:/app/logs
+    networks:
+      - default
+      # Bergabung ke jaringan e-Rapor supaya ERAPOR_DSN bisa memakai
+      # host=erapor-db (lihat .env / .env.example)
+      - erapor
+
+# Jaringan e-Rapor (docker compose di proyek eRapor-web).
+# Nama & driver harus sama dengan `networks.erapor` di eRapor-web.
+networks:
+  erapor:
+    external: true
+    name: erapor

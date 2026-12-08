@@ -1,4 +1,4 @@
-"""Ravaa Creative eRapor Helper — versi web (FastAPI).
+"""Ravaa eRapor Helper — versi web (FastAPI).
 
 Menyajikan frontend Wails asli (static/) + endpoint JSON yang menggantikan
 binding Go window.go.main.App.* dan SSE pengganti runtime.EventsOnMultiple.

@@ -106,7 +106,9 @@ def _err(message, **extra):
 # ---------------------------------------------------------------------------
 def get_app_info():
     # Lisensi dihapus sesuai permintaan: aplikasi selalu aktif.
-    return {"version": VERSION, "expiry": "Tanpa Batas", "expired": False}
+    # Frontend menambahkan awalan "v" sendiri (fungsi st() di bundle),
+    # jadi kirim versi polos agar tampilannya "v2.20" — bukan "vv2.20".
+    return {"version": VERSION.removeprefix("v"), "expiry": "Tanpa Batas", "expired": False}
 
 
 def get_sekolah():
