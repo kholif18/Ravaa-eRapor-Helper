@@ -7,4 +7,5 @@ logs/
 app.log
 backups/
 analysis/
+data/
 .git/

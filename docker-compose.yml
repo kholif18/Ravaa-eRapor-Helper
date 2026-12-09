@@ -18,10 +18,19 @@ services:
       HOST: 0.0.0.0
       PORT: "8777"
       LOG_FILE: /app/logs/app.log
+      # sesi login: idle logout 30 menit, umur maksimum 12 jam
+      SESSION_IDLE_MINUTES: "30"
+      SESSION_ABSOLUTE_HOURS: "12"
+      SESSION_FILE: /app/data/sessions.json
       # jeda antar baris proses Tarik Alamat (detik)
       TARIK_SLEEP: "0.05"
     volumes:
       - ./logs:/app/logs
+      # sesi login disimpan di sini agar bertahan saat container restart/rebuild
+      - ./data:/app/data
+    # Agar database Dapodik di host (port 5432) bisa dihubungi dari container.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - default
       # Bergabung ke jaringan e-Rapor supaya ERAPOR_DSN bisa memakai

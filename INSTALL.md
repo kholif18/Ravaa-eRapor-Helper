@@ -167,6 +167,15 @@ Aplikasi terbuka di: **http://localhost:8777**
 | Log | `docker logs -f ravaa-erapor-helper` |
 | Isi ulang `.env` | edit `.env` lalu `docker compose up -d` |
 
+### Sesi login (otomatis)
+
+* **Refresh halaman tidak logout** — sesi dan tab terakhir dipulihkan.
+* **Logout otomatis** setelah 30 menit tanpa aktivitas.
+* Sesi disimpan di folder `data/` (volume Docker), jadi tetap aktif setelah
+  container restart/rebuild. Folder ini berisi token — jangan dibagikan.
+* Ubah batas waktu lewat `.env` bila perlu:
+  `SESSION_IDLE_MINUTES=30` dan `SESSION_ABSOLUTE_HOURS=12`.
+
 ---
 
 ## 6. Menjalankan — Versi Lokal (Tanpa Docker)
@@ -333,16 +342,23 @@ A: Ya. Helper adalah *pendamping* — semua data (murid, guru, nilai, alamat) di
 **Q: Perlu impor/ekspor file?**
 A: Tidak. Keduanya memakai database yang sama.
 
-**Q: Fitur "Tarik Alamat Dapodik" tidak jalan?**
-A: Normal — bundle e-Rapor tidak menyertakan database Dapodik. Isi `DAPODIK_DSN`
-bila Anda memang punya database Dapodik. Fitur lain tetap jalan.
+**Q: Fitur "Tarik Data Murid Dapodik" tidak jalan?**
+A: Normal bila Anda tidak punya database Dapodik. Isi `DAPODIK_DSN` bila ada.
+Fitur ini menyalin alamat, telepon, nama & pekerjaan orang tua/wali, sekolah
+asal, anak ke, dan kelas diterima; kolom yang sudah diisi manual tidak ditimpa.
+Fitur lain tetap jalan tanpa Dapodik.
+
+**Q: Kenapa saya tidak perlu login ulang setelah refresh/restart?**
+A: Sesi disimpan di `localStorage` + folder `data/`. Sesi berakhir otomatis
+setelah 30 menit tanpa aktivitas, atau 12 jam sejak login.
 
 **Q: Berapa port yang dipakai?**
 A: **8534** = e-Rapor, **8777** = helper, **55575** = PostgreSQL e-Rapor.
 
 **Q: Data saya aman?**
-A: Helper tidak menyimpan data sendiri — hanya membaca/menulis ke database
-e-Rapor. Backup tetap dilakukan di sisi e-Rapor.
+A: Helper hanya membaca/menulis ke database e-Rapor. Satu-satunya data yang
+disimpan sendiri adalah file sesi login di `data/sessions.json` (berisi token).
+Backup data utama tetap dilakukan di sisi e-Rapor.
 
 ---
 

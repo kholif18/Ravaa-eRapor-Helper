@@ -68,8 +68,19 @@ Prasyarat: bundle e-Rapor sudah jalan (`./run.sh`) sehingga jaringan `erapor` ad
 **Semester** terisi (bukan *"Memuat data sekolah..."*), helper sudah tersambung
 dan bisa login dengan akun e-Rapor (`administrator` / `administrator`).
 
-`DAPODIK_DSN` **opsional** — hanya dipakai fitur *Tarik Alamat Dapodik*;
-bundle e-Rapor tidak menyertakan database Dapodik.
+`DAPODIK_DSN` **opsional** — hanya dipakai fitur *Tarik Data Murid Dapodik*;
+bundle e-Rapor tidak menyertakan database Dapodik. Bila Dapodik berjalan sebagai
+container di host yang sama, gunakan `host=host.docker.internal` (sudah dipetakan
+lewat `extra_hosts` di `docker-compose.yml`).
+
+### Sesi login
+
+* Token disimpan di `localStorage`, jadi **refresh halaman tidak kembali ke
+  layar login** — sesi dan tab terakhir dipulihkan otomatis.
+* Logout otomatis setelah **30 menit tanpa aktivitas** (`SESSION_IDLE_MINUTES`),
+  dengan batas umur sesi **12 jam** (`SESSION_ABSOLUTE_HOURS`).
+* Sesi juga disimpan di `data/sessions.json` sehingga **bertahan saat container
+  restart/rebuild**. File ini berisi token login — jangan dibagikan.
 
 ## Menjalankan
 
@@ -129,6 +140,10 @@ cat backups/erapor_YYYYMMDD_HHMM.dump | ssh user@server \
   alamat ortu, guru lokal, wali kelas, mapel, pindah kelas) **lulus** dan
   datanya dikembalikan ke kondisi semula.
 * `tools/probe_ui.py` — Chrome headless: login + 7 tab, **tanpa error JS** (tangkapan layar di `analysis/ui/`).
-* `tools/test_tarik_local.py` — Tarik Alamat end-to-end di Postgres semu
-  (docker): query 3 level wilayah → `UPDATE tabel_siswa` → 5 event
+* `tools/test_tarik_local.py` — Tarik Data Murid end-to-end di Postgres semu
+  (docker): wilayah 4 tingkat, pekerjaan, registrasi/sekolah asal, wali →
+  `UPDATE tabel_siswa` + `tabel_siswa_pelengkap` (INSERT bila belum ada) →
+  fallback NISN → data manual tidak tertimpa → event
   `tarik-alamat-progress` diterima **EventSource browser** → 100% (LULUS).
+* Uji sesi (Playwright): refresh memulihkan sesi + tab terakhir, logout idle
+  30 menit otomatis, dan token tetap valid setelah container restart (LULUS).

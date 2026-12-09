@@ -54,6 +54,11 @@ DAPODIK_DSN = os.environ.get(
 # File log (format sama dengan aplikasi asli: [%s] [%s] %s\n)
 LOG_FILE = os.environ.get("LOG_FILE", os.path.join(BASE_DIR, "app.log"))
 
+# Sesi login. Disimpan di file agar sesi tidak hilang saat container restart.
+SESSION_FILE = os.environ.get("SESSION_FILE", os.path.join(BASE_DIR, "data", "sessions.json"))
+SESSION_IDLE_MINUTES = int(os.environ.get("SESSION_IDLE_MINUTES", "30"))
+SESSION_ABSOLUTE_HOURS = int(os.environ.get("SESSION_ABSOLUTE_HOURS", "12"))
+
 # Port HTTP
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8777"))

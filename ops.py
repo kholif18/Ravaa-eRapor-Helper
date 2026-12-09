@@ -4,45 +4,135 @@ Setiap fungsi memakai SQL yang sama persis dengan yang tertanam di binary
 lihat: analysis/strings_sql.txt, dan pesan status/error identik dengan aslinya.
 """
 import hashlib
+import json
+import os
 import secrets
 import threading
 import time
 import uuid as uuid_mod
 from datetime import datetime
 
-from config import DAPODIK_DSN, DOWNLOAD_URL, ERAPOR_DSN, TARIK_SLEEP, VERSION
+from config import (
+    DAPODIK_DSN,
+    DOWNLOAD_URL,
+    ERAPOR_DSN,
+    SESSION_ABSOLUTE_HOURS,
+    SESSION_FILE,
+    SESSION_IDLE_MINUTES,
+    TARIK_SLEEP,
+    VERSION,
+)
 from db import app_log, bus, row, rows, srows, scalar, vals, execute, tx
 
 # ---------------------------------------------------------------------------
 # Sesi login (token sederhana pengganti binding Wails yang selalu trusted)
+#
+# Sesi disimpan di file JSON agar tidak hilang saat container restart, dan
+# memiliki dua batas: idle (default 30 menit) serta umur absolut (12 jam).
 # ---------------------------------------------------------------------------
 SESSIONS = {}
 SESSION_LOCK = threading.Lock()
-SESSION_TTL = 12 * 3600  # detik
+SESSION_IDLE_TTL = max(1, SESSION_IDLE_MINUTES) * 60
+SESSION_TTL = max(1, SESSION_ABSOLUTE_HOURS) * 3600
 
 STATUS_ANAK_VALID = ("Anak Kandung", "Anak Angkat", "Anak Tiri")
 
 
-def _put_session(token, user, level):
+def _persist_sessions_locked():
+    """Tulis SESSIONS ke disk secara atomik. Dipanggil sambil memegang lock."""
+    try:
+        folder = os.path.dirname(os.path.abspath(SESSION_FILE))
+        os.makedirs(folder, exist_ok=True)
+        tmp = SESSION_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(SESSIONS, fh, ensure_ascii=False, separators=(",", ":"))
+            fh.flush()
+            os.fsync(fh.fileno())
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, SESSION_FILE)
+    except OSError as e:
+        app_log("WARN", f"Gagal menyimpan sesi ke {SESSION_FILE}: {e}")
+
+
+def _load_sessions():
+    """Muat sesi dari disk; buang yang sudah kedaluwarsa."""
+    try:
+        with open(SESSION_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    now = time.time()
+    for token, s in data.items():
+        if not isinstance(s, dict):
+            continue
+        exp = float(s.get("exp") or 0)
+        last_seen = float(s.get("last_seen") or s.get("created") or 0)
+        if exp < now or now - last_seen > SESSION_IDLE_TTL:
+            continue
+        SESSIONS[token] = s
+
+
+def _put_session(token, user, level, **extra):
+    now = time.time()
+    entry = {
+        "user": user,
+        "level": level,
+        "created": now,
+        "last_seen": now,
+        "exp": now + SESSION_TTL,
+        "_saved": now,
+    }
+    entry.update({k: v for k, v in extra.items() if v is not None})
     with SESSION_LOCK:
-        SESSIONS[token] = {
-            "user": user,
-            "level": level,
-            "exp": time.time() + SESSION_TTL,
-        }
+        SESSIONS[token] = entry
+        _persist_sessions_locked()
 
 
 def check_session(token):
     if not token:
         return None
+    now = time.time()
     with SESSION_LOCK:
         s = SESSIONS.get(token)
         if not s:
             return None
-        if s["exp"] < time.time():
+        idle = now - float(s.get("last_seen") or s.get("created") or 0)
+        if float(s.get("exp") or 0) < now or idle > SESSION_IDLE_TTL:
             SESSIONS.pop(token, None)
+            _persist_sessions_locked()
             return None
-        return s
+        s["last_seen"] = now
+        # Jangan tulis file pada setiap request; cukup sekali per 15 detik.
+        if now - float(s.get("_saved") or 0) >= 15:
+            s["_saved"] = now
+            _persist_sessions_locked()
+        return dict(s)
+
+
+def session_info(token):
+    """Snapshot sesi tanpa field internal."""
+    s = check_session(token)
+    if not s:
+        return None
+    return {k: v for k, v in s.items() if not k.startswith("_")}
+
+
+def remove_session(token):
+    if not token:
+        return False
+    with SESSION_LOCK:
+        found = SESSIONS.pop(token, None) is not None
+        if found:
+            _persist_sessions_locked()
+    return found
+
+
+_load_sessions()
 
 
 # ---------------------------------------------------------------------------
@@ -216,6 +306,17 @@ def do_login(user, password, semester_id, sekolah_id, sekolah_nama):
             if not _verify_password(password, r["password"], r["salt"]):
                 app_log("WARN", f"Password tidak cocok untuk user: {user} (active: {r['is_active']})")
                 return {"type": "error", "message": "Nama Pengguna atau Kata Sandi tidak sesuai!"}
+
+            semester_nama = ""
+            if _strip(semester_id):
+                semester_nama = _strip(
+                    scalar(
+                        c,
+                        "SELECT nama_semester FROM semester WHERE semester_id = %s LIMIT 1",
+                        (_strip(semester_id),),
+                    )
+                    or ""
+                )
     except Exception as e:  # database belum siap / error koneksi
         app_log("ERROR", f"DoLogin gagal: {e}")
         return {"type": "error", "message": "Koneksi database belum siap. Silakan coba lagi."}
@@ -223,7 +324,15 @@ def do_login(user, password, semester_id, sekolah_id, sekolah_nama):
     nama = _strip(r["nama"]) or user
     lvl = _strip(r["level"]) or "Admin"
     token = secrets.token_urlsafe(32)
-    _put_session(token, nama, lvl)
+    _put_session(
+        token,
+        nama,
+        lvl,
+        semester_id=_strip(semester_id),
+        semester_nama=semester_nama,
+        sekolah_id=_strip(sekolah_id),
+        sekolah_nama=_strip(sekolah_nama),
+    )
     app_log("INFO", f"Login berhasil untuk: {user} ({lvl})")
     return {
         "type": "success",
@@ -231,6 +340,10 @@ def do_login(user, password, semester_id, sekolah_id, sekolah_nama):
         "user": nama,
         "level": lvl,
         "token": token,
+        "semester_id": _strip(semester_id),
+        "semester_nama": semester_nama,
+        "sekolah_id": _strip(sekolah_id),
+        "sekolah_nama": _strip(sekolah_nama),
     }
 
 
@@ -920,38 +1033,144 @@ def pindah_anggota_kelas(semester_id, rombel_tujuan, anggota_ids):
 
 
 # ---------------------------------------------------------------------------
-# Dapodik (Tarik Alamat)
+# Dapodik (Tarik data murid)
 # ---------------------------------------------------------------------------
-SQL_DAPODIK_ALAMAT = """
-	SELECT 
-		pd."peserta_didik_id", 
-		pd."alamat_jalan", 
-		COALESCE(pd."rt", '0'), 
-		COALESCE(pd."rw", '0'), 
-		COALESCE(
-			CONCAT(
-				'Desa/Kel. ', REPLACE(d."nama", 'Desa/Kel. ', ''),
-				', ', k."nama",
-				', ', kb."nama"
-			), 
-			'-'
-		) AS wilayah_lengkap
+SQL_DAPODIK_SISWA = """
+	SELECT
+		pd."peserta_didik_id"::text,
+		COALESCE(pd."nisn", ''),
+		COALESCE(pd."alamat_jalan", ''),
+		COALESCE(pd."rt"::text, ''),
+		COALESCE(pd."rw"::text, ''),
+		COALESCE(pd."nama_dusun", ''),
+		COALESCE(pd."desa_kelurahan", ''),
+		COALESCE(pd."kode_pos", ''),
+		COALESCE(d."nama", ''),
+		COALESCE(k."nama", ''),
+		COALESCE(kb."nama", ''),
+		COALESCE(pr."nama", ''),
+		COALESCE(pd."nomor_telepon_seluler", ''),
+		COALESCE(pd."nomor_telepon_rumah", ''),
+		COALESCE(pd."nama_ayah", ''),
+		COALESCE(pd."nama_ibu_kandung", ''),
+		COALESCE(pd."nama_wali", ''),
+		COALESCE(pa."nama", ''),
+		COALESCE(pi."nama", ''),
+		COALESCE(pw."nama", ''),
+		COALESCE(pd."anak_keberapa"::text, ''),
+		COALESCE(reg."sekolah_asal", ''),
+		reg."tanggal_masuk_sekolah"
 	FROM "peserta_didik" pd
 	LEFT JOIN "ref"."mst_wilayah" d ON TRIM(pd."kode_wilayah") = TRIM(d."kode_wilayah")
 	LEFT JOIN "ref"."mst_wilayah" k ON TRIM(d."mst_kode_wilayah") = TRIM(k."kode_wilayah")
 	LEFT JOIN "ref"."mst_wilayah" kb ON TRIM(k."mst_kode_wilayah") = TRIM(kb."kode_wilayah")
-	WHERE pd."alamat_jalan" IS NOT NULL
+	LEFT JOIN "ref"."mst_wilayah" pr ON TRIM(kb."mst_kode_wilayah") = TRIM(pr."kode_wilayah")
+	LEFT JOIN "ref"."pekerjaan" pa ON pd."pekerjaan_id_ayah" = pa."pekerjaan_id"
+	LEFT JOIN "ref"."pekerjaan" pi ON pd."pekerjaan_id_ibu" = pi."pekerjaan_id"
+	LEFT JOIN "ref"."pekerjaan" pw ON pd."pekerjaan_id_wali" = pw."pekerjaan_id"
+	LEFT JOIN LATERAL (
+		SELECT r."sekolah_asal", r."tanggal_masuk_sekolah"
+		FROM "registrasi_peserta_didik" r
+		WHERE r."peserta_didik_id" = pd."peserta_didik_id"
+		  AND COALESCE(r."soft_delete", 0) = 0
+		ORDER BY r."tanggal_masuk_sekolah" ASC NULLS LAST,
+		         r."create_date" ASC NULLS LAST
+		LIMIT 1
+	) reg ON TRUE
+	WHERE COALESCE(pd."soft_delete", 0) = 0
 """
+
+# Perbarui hanya kolom yang masih kosong agar koreksi manual di e-Rapor tidak
+# tertimpa. Alamat siswa tetap disinkronkan bila Dapodik punya alamat.
+SQL_DAPODIK_UPDATE_SISWA = """
+	UPDATE "tabel_siswa" SET
+		"alamat_siswa" = COALESCE(NULLIF(%s::text, ''), "alamat_siswa"),
+		"telepon_siswa" = COALESCE(NULLIF(TRIM("telepon_siswa"), ''), NULLIF(%s::text, '')),
+		"diterima_tanggal" = COALESCE("diterima_tanggal", %s::date),
+		"nm_ayah" = COALESCE(NULLIF(TRIM("nm_ayah"), ''), NULLIF(%s::text, '')),
+		"nm_ibu" = COALESCE(NULLIF(TRIM("nm_ibu"), ''), NULLIF(%s::text, '')),
+		"pekerjaan_ayah" = COALESCE(NULLIF(TRIM("pekerjaan_ayah"), ''), NULLIF(%s::text, '')),
+		"pekerjaan_ibu" = COALESCE(NULLIF(TRIM("pekerjaan_ibu"), ''), NULLIF(%s::text, '')),
+		"nm_wali" = COALESCE(NULLIF(TRIM("nm_wali"), ''), NULLIF(%s::text, '')),
+		"pekerjaan_wali" = COALESCE(NULLIF(TRIM("pekerjaan_wali"), ''), NULLIF(%s::text, ''))
+	WHERE "peserta_didik_id"::uuid = %s::uuid
+"""
+
+SQL_DAPODIK_UPDATE_PELENGKAP = """
+	UPDATE "tabel_siswa_pelengkap" SET
+		"anak_ke" = COALESCE("anak_ke", %s::numeric),
+		"sekolah_asal" = COALESCE(NULLIF(TRIM("sekolah_asal"), ''), NULLIF(%s::text, '')),
+		"diterima_kelas" = COALESCE(NULLIF(TRIM("diterima_kelas"), ''), NULLIF(%s::text, '')),
+		"alamat_ortu" = COALESCE(NULLIF(TRIM("alamat_ortu"), ''), NULLIF(%s::text, '')),
+		"telepon_ortu" = COALESCE(NULLIF(TRIM("telepon_ortu"), ''), NULLIF(%s::text, '')),
+		"alamat_wali" = COALESCE(NULLIF(TRIM("alamat_wali"), ''), NULLIF(%s::text, '')),
+		"telepon_wali" = COALESCE(NULLIF(TRIM("telepon_wali"), ''), NULLIF(%s::text, ''))
+	WHERE "peserta_didik_id"::uuid = %s::uuid
+"""
+
+SQL_DAPODIK_INSERT_PELENGKAP = """
+	INSERT INTO "tabel_siswa_pelengkap" (
+		"pelengkap_siswa_id", "peserta_didik_id", "anak_ke",
+		"sekolah_asal", "diterima_kelas", "alamat_ortu", "telepon_ortu",
+		"alamat_wali", "telepon_wali"
+	)
+	SELECT uuid_generate_v4(), %s::uuid, %s::numeric,
+	       NULLIF(%s::text, ''), NULLIF(%s::text, ''), NULLIF(%s::text, ''),
+	       NULLIF(%s::text, ''), NULLIF(%s::text, ''), NULLIF(%s::text, '')
+	WHERE NOT EXISTS (
+		SELECT 1 FROM "tabel_siswa_pelengkap" WHERE "peserta_didik_id" = %s::uuid
+	)
+"""
+
+
+def _cut(v, n):
+    """Potong teks agar tidak melebihi panjang kolom e-Rapor."""
+    return _strip(v)[:n]
+
+
+def _telepon_dapodik(seluler, rumah):
+    """Gunakan nomor seluler bila ada, lalu nomor rumah."""
+    return _cut(seluler, 20) or _cut(rumah, 20)
+
+
+def _format_alamat_dapodik(
+    jalan, rt, rw, dusun, desa_kelurahan, desa_ref, kecamatan, kabupaten, provinsi, kode_pos
+):
+    # Wilayah saja (tanpa jalan/dusun/RT/RW) tidak cukup untuk menggantikan
+    # alamat siswa yang sudah ada.
+    if not any(_strip(v) for v in (jalan, dusun, rt, rw)):
+        return ""
+    parts = []
+    if _strip(jalan):
+        parts.append(_strip(jalan))
+    if _strip(dusun):
+        parts.append("Dusun " + _strip(dusun))
+    rt_s, rw_s = _strip(rt), _strip(rw)
+    if rt_s or rw_s:
+        parts.append(f"RT/RW {rt_s or '0'}/{rw_s or '0'}")
+    desa = _strip(desa_ref) or _strip(desa_kelurahan)
+    for prefix in ("Desa/Kel. ", "Desa/Kel.", "Desa ", "Kel. ", "Kel."):
+        if desa.startswith(prefix):
+            desa = desa[len(prefix):].strip()
+            break
+    if desa:
+        parts.append("Desa/Kel. " + desa)
+    for wilayah in (kecamatan, kabupaten, provinsi):
+        if _strip(wilayah):
+            parts.append(_strip(wilayah))
+    if _strip(kode_pos):
+        parts.append("Kode Pos " + _strip(kode_pos))
+    return ", ".join(parts)
 
 
 def cek_koneksi_dapodik():
     try:
         with tx(DAPODIK_DSN, autocommit=True) as c:
-            n = _num(scalar(c, 'SELECT count(*) FROM "peserta_didik" WHERE "alamat_jalan" IS NOT NULL'))
+            n = _num(scalar(c, 'SELECT count(*) FROM "peserta_didik" WHERE COALESCE("soft_delete", 0) = 0'))
         if n > 0:
-            msg = f"Dapodik aktif! Ditemukan {n} data alamat peserta didik siap disinkronkan."
+            msg = f"Dapodik aktif! Ditemukan {n} data peserta didik siap disinkronkan."
         else:
-            msg = "Dapodik terhubung, tetapi belum ada data alamat peserta didik (database Dapodik masih kosong)."
+            msg = "Dapodik terhubung, tetapi belum ada data peserta didik (database Dapodik masih kosong)."
         return {"terhubung": True, "total_alamat": n, "message": msg}
     except Exception as e:
         app_log("WARN", f"Gagal menghubungkan ke database Dapodik: {e}")
@@ -963,7 +1182,11 @@ def cek_koneksi_dapodik():
 
 
 def jalankan_tarik_alamat():
-    """Tarik alamat murid dari Dapodik -> tabel_siswa (sinkron, ala versi asli)."""
+    """Tarik data murid dari Dapodik -> tabel_siswa & tabel_siswa_pelengkap.
+
+    Alamat selalu diperbarui (perilaku lama). Kolom lain hanya diisi bila masih
+    kosong, supaya koreksi manual di e-Rapor tidak hilang.
+    """
     app_log("INFO", "Menghubungkan ke database Dapodik...")
     try:
         dap = psycopg2_connect(DAPODIK_DSN)
@@ -972,7 +1195,7 @@ def jalankan_tarik_alamat():
         return _err("Gagal membuka koneksi database Dapodik.")
     try:
         cur = dap.cursor()
-        cur.execute(SQL_DAPODIK_ALAMAT)
+        cur.execute(SQL_DAPODIK_SISWA)
         data = cur.fetchall()
     except Exception as e:
         dap.close()
@@ -981,37 +1204,131 @@ def jalankan_tarik_alamat():
     total = len(data)
     if total == 0:
         dap.close()
-        return _err("Tidak ada data alamat yang dapat ditarik dari Dapodik.")
-    app_log("INFO", f"Memulai sinkronisasi {total} alamat dari Dapodik ke e-Rapor")
+        return _err("Tidak ada data peserta didik yang dapat ditarik dari Dapodik.")
+    app_log("INFO", f"Memulai sinkronisasi {total} murid dari Dapodik ke e-Rapor")
     try:
         er = psycopg2_connect(ERAPOR_DSN)
     except Exception as e:
         dap.close()
         app_log("ERROR", f"Koneksi database e-Rapor belum siap: {e}")
         return _err("Koneksi database e-Rapor belum siap.")
-    try:
-        ecur = er.cursor()
-        ecur.execute('UPDATE "tabel_siswa" SET "alamat_siswa" = NULL WHERE FALSE')  # dummy agar error cepat
-    except Exception:
-        pass
 
     berhasil = 0
+    dilewati = 0
     idx = 0
     try:
-        for pdid, alamat_jalan, rt, rw, wilayah in data:
+        ecur = er.cursor()
+        # Peta ID/NISN e-Rapor, untuk cadangan bila UUID Dapodik berbeda.
+        ecur.execute(
+            'SELECT "peserta_didik_id"::text, UPPER(TRIM(COALESCE("nisn", \'\'))), '
+            'COALESCE("alamat_siswa", \'\') FROM "tabel_siswa"'
+        )
+        er_ids = set()
+        nisn_map = {}
+        er_alamat = {}
+        for pid, nisn, alamat_lama in ecur.fetchall():
+            er_ids.add(pid)
+            er_alamat[pid] = _strip(alamat_lama)
+            if nisn and nisn not in nisn_map:
+                nisn_map[nisn] = pid
+        for row in data:
             idx += 1
-            idx_wil = _strip(wilayah) or "-"
-            alamat = "%s, RT/RW %s/%s, %s" % (_strip(alamat_jalan), _strip(rt) or "0", _strip(rw) or "0", idx_wil)
-            try:
-                ecur.execute(
-                    'UPDATE "tabel_siswa" SET "alamat_siswa" = %s WHERE "peserta_didik_id"::uuid = %s::uuid',
-                    (alamat, _strip(pdid)),
+            (
+                pdid,
+                nisn,
+                jalan,
+                rt,
+                rw,
+                dusun,
+                desa_kelurahan,
+                kode_pos,
+                desa_ref,
+                kecamatan,
+                kabupaten,
+                provinsi,
+                tel_seluler,
+                tel_rumah,
+                nm_ayah,
+                nm_ibu,
+                nm_wali,
+                krj_ayah,
+                krj_ibu,
+                krj_wali,
+                anak_ke,
+                sekolah_asal,
+                tanggal_masuk,
+            ) = row
+            target = _strip(pdid)
+            if target not in er_ids:
+                target = nisn_map.get(_strip(nisn).upper(), "")
+            if target:
+                alamat = _format_alamat_dapodik(
+                    jalan, rt, rw, dusun, desa_kelurahan, desa_ref,
+                    kecamatan, kabupaten, provinsi, kode_pos,
                 )
-                if ecur.rowcount:
-                    berhasil += 1
-                er.commit()
-            except Exception:
-                er.rollback()
+                telepon = _telepon_dapodik(tel_seluler, tel_rumah)
+                wali_ada = bool(_strip(nm_wali))
+                # Bila Dapodik tidak punya alamat, pakai alamat e-Rapor yang sudah
+                # ada sebagai default alamat orang tua/wali.
+                alamat_ortu = alamat or er_alamat.get(target, "")
+                try:
+                    ecur.execute(
+                        SQL_DAPODIK_UPDATE_SISWA,
+                        (
+                            alamat,
+                            telepon,
+                            tanggal_masuk,
+                            _cut(nm_ayah, 100),
+                            _cut(nm_ibu, 100),
+                            _cut(krj_ayah, 30),
+                            _cut(krj_ibu, 30),
+                            _cut(nm_wali, 100),
+                            _cut(krj_wali, 30),
+                            target,
+                        ),
+                    )
+                    n_siswa = ecur.rowcount
+                    ecur.execute(
+                        SQL_DAPODIK_UPDATE_PELENGKAP,
+                        (
+                            _int_or_none(anak_ke),
+                            _cut(sekolah_asal, 100),
+                            "VII",
+                            alamat_ortu,
+                            telepon,
+                            alamat_ortu if wali_ada else "",
+                            telepon if wali_ada else "",
+                            target,
+                        ),
+                    )
+                    n_pelengkap = ecur.rowcount
+                    if n_siswa and not n_pelengkap:
+                        ecur.execute(
+                            SQL_DAPODIK_INSERT_PELENGKAP,
+                            (
+                                target,
+                                _int_or_none(anak_ke),
+                                _cut(sekolah_asal, 100),
+                                "VII",
+                                alamat_ortu,
+                                telepon,
+                                alamat_ortu if wali_ada else "",
+                                telepon if wali_ada else "",
+                                target,
+                            ),
+                        )
+                        n_pelengkap = ecur.rowcount
+                    if n_siswa or n_pelengkap:
+                        berhasil += 1
+                    else:
+                        dilewati += 1
+                    er.commit()
+                except Exception as e:
+                    er.rollback()
+                    dilewati += 1
+                    app_log("WARN", f"Gagal menyinkronkan murid {pdid}: {e}")
+            else:
+                dilewati += 1
             persen = int(idx * 100 / total)
             bus.emit(
                 "tarik-alamat-progress",
@@ -1020,6 +1337,7 @@ def jalankan_tarik_alamat():
                     "pesan": f"Memproses {idx} dari {total} murid ({persen}%)...",
                     "total": total,
                     "berhasil": berhasil,
+                    "dilewati": dilewati,
                 },
             )
             if TARIK_SLEEP > 0:
@@ -1033,9 +1351,12 @@ def jalankan_tarik_alamat():
             er.close()
         except Exception:
             pass
-    msg = f"Selesai! Berhasil menyinkronkan {berhasil} alamat murid."
-    app_log("INFO", f"Sinkronisasi alamat selesai: {berhasil}/{total}")
-    return _ok(msg, total=total, berhasil=berhasil)
+    msg = f"Selesai! Data {berhasil} murid berhasil disinkronkan dari Dapodik."
+    if dilewati:
+        msg += f" {dilewati} murid tidak ditemukan di e-Rapor atau gagal diproses."
+    app_log("INFO", f"Sinkronisasi data Dapodik selesai: {berhasil}/{total} (dilewati {dilewati})")
+    return _ok(msg, total=total, berhasil=berhasil, dilewati=dilewati)
+
 
 
 def psycopg2_connect(dsn):

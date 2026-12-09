@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 import db
 import ops
-from config import HOST, PORT, STATIC_DIR, VERSION, APP_TITLE
+from config import HOST, PORT, SESSION_IDLE_MINUTES, STATIC_DIR, VERSION, APP_TITLE
 
 app = FastAPI(title=APP_TITLE, version=VERSION, docs_url=None, redoc_url=None)
 
@@ -168,7 +168,42 @@ async def no_stale_cache(request: Request, call_next):
 
 @app.get("/api/version")
 async def api_version():
-    return {"version": VERSION, "title": APP_TITLE}
+    return {
+        "version": VERSION,
+        "title": APP_TITLE,
+        "idle_minutes": SESSION_IDLE_MINUTES,
+    }
+
+
+def _request_token(request: Request) -> str:
+    token = request.headers.get("X-Auth-Token", "")
+    if not token:
+        token = request.query_params.get("token", "")
+    return token
+
+
+@app.get("/api/session")
+async def api_session(request: Request):
+    """Dipakai frontend untuk memulihkan sesi setelah refresh."""
+    s = ops.session_info(_request_token(request))
+    if not s:
+        return _http_error(401, "Sesi berakhir. Silakan login ulang.")
+    return {
+        "type": "success",
+        "user": s.get("user", ""),
+        "level": s.get("level", ""),
+        "semester_id": s.get("semester_id", ""),
+        "semester_nama": s.get("semester_nama", ""),
+        "sekolah_id": s.get("sekolah_id", ""),
+        "sekolah_nama": s.get("sekolah_nama", ""),
+        "idle_minutes": SESSION_IDLE_MINUTES,
+    }
+
+
+@app.post("/api/logout")
+async def api_logout(request: Request):
+    ops.remove_session(_request_token(request))
+    return {"status": "success"}
 
 
 @app.get("/")
