@@ -537,12 +537,23 @@ def simpan_guru_lokal(nama, nip, jenis_kelamin, tempat_lahir, tanggal_lahir, sem
             )
             if _num(dup):
                 return _err(f"Guru {nama} dengan tanggal lahir tersebut sudah ada di database.")
+            # Bersihkan akun yatim lama (mis. guru pernah dihapus lalu ditambah
+            # ulang dengan NIP yang sama) supaya tidak ada user_login ganda.
+            nip_bersih = _strip(nip)
+            if nip_bersih:
+                execute(
+                    c,
+                    "DELETE FROM user_login u "
+                    "WHERE LOWER(TRIM(u.userid)) = LOWER(TRIM(%s)) "
+                    "AND NOT EXISTS (SELECT 1 FROM tabel_ptk p WHERE p.ptk_id = u.ptk_id)",
+                    (nip_bersih,),
+                )
             ptk_id = scalar(
                 c,
                 "INSERT INTO tabel_ptk (ptk_id, nama, nip, jenis_ptk_id, jenis_kelamin, tempat_lahir, "
                 "tanggal_lahir, status_keaktifan_id, soft_delete) "
                 "VALUES (uuid_generate_v4(), %s, NULLIF(%s, ''), 92, %s, %s, %s, 3, 1) RETURNING ptk_id",
-                (nama, _strip(nip), jk, _strip(tempat_lahir), tanggal_lahir),
+                (nama, nip_bersih, jk, _strip(tempat_lahir), tanggal_lahir),
             )
             sekolah_id = scalar(c, "SELECT sekolah_id FROM tabel_sekolah LIMIT 1")
             execute(
@@ -615,6 +626,18 @@ def hapus_guru_lokal(ptk_id):
             )
             if not ada:
                 return _err("Data tidak ditemukan atau guru belum berstatus Pending.")
+            # Hapus juga akun login guru ini. Tanpa ini, akun lama tertinggal
+            # (menunjuk PTK yang sudah dihapus) dan bisa menutupi akun baru saat
+            # guru ditambahkan ulang dengan NIP yang sama.
+            execute(c, "DELETE FROM user_login WHERE ptk_id = %s", (ptk_id,))
+            nip = scalar(c, "SELECT nip FROM tabel_ptk WHERE ptk_id = %s", (ptk_id,))
+            if _strip(nip):
+                execute(
+                    c,
+                    "DELETE FROM user_login u "
+                    "WHERE LOWER(TRIM(u.userid)) = LOWER(TRIM(%s)) AND u.ptk_id IS NULL",
+                    (_strip(nip),),
+                )
             execute(c, "DELETE FROM tabel_ptk_terdaftar WHERE ptk_id = %s", (ptk_id,))
             execute(c, "DELETE FROM tabel_ptk_pelengkap WHERE ptk_id = %s", (ptk_id,))
             execute(
@@ -925,14 +948,17 @@ def cek_koneksi_dapodik():
     try:
         with tx(DAPODIK_DSN, autocommit=True) as c:
             n = _num(scalar(c, 'SELECT count(*) FROM "peserta_didik" WHERE "alamat_jalan" IS NOT NULL'))
-        msg = f"Dapodik aktif! Ditemukan {n} data alamat peserta didik siap disinkronkan."
+        if n > 0:
+            msg = f"Dapodik aktif! Ditemukan {n} data alamat peserta didik siap disinkronkan."
+        else:
+            msg = "Dapodik terhubung, tetapi belum ada data alamat peserta didik (database Dapodik masih kosong)."
         return {"terhubung": True, "total_alamat": n, "message": msg}
     except Exception as e:
-        app_log("WARN", f"Gagal menghubungkan ke Dapodik lokal: {e}")
+        app_log("WARN", f"Gagal menghubungkan ke database Dapodik: {e}")
         return {
             "terhubung": False,
             "total_alamat": 0,
-            "message": "Dapodik tidak terhubung (tidak terpasang di komputer yang sama dengan e-Rapor).",
+            "message": "Dapodik tidak terhubung. Periksa pengaturan koneksi database Dapodik (DAPODIK_DSN).",
         }
 
 
