@@ -1,752 +1,832 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#070b13">
+    <meta name="description" content="Ravaa eRapor Helper — konsol data sekolah untuk mengelola murid, guru, rombel, pembelajaran, dan sinkronisasi Dapodik.">
     <title>Ravaa eRapor Helper</title>
-    <!-- ?v= memaksa peramban mengambil favicon terbaru (cache-buster) -->
-    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=20251208">
-    <link rel="shortcut icon" href="/favicon.ico?v=20251208">
-    
-    <!-- CSS Asli e-Rapor / Rukada -->
+
+    <!-- Cache-buster favicon -->
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=20251209">
+    <link rel="shortcut icon" href="/favicon.ico?v=20251209">
+
+    <!-- Vendor CSS -->
     <link href="/assets/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/assets/css/bootstrap-extended.css" rel="stylesheet">
-    <link href="/assets/css/app.css" rel="stylesheet">
     <link href="/assets/css/icons.css" rel="stylesheet">
-    <link href="/assets/css/smp-theme.css" rel="stylesheet">
-    <link href="/assets/css/header-colors.css" rel="stylesheet">
-    <link href="/assets/css/bagmedia-canon.css" rel="stylesheet">
     <link href="/assets/plugins/sweetalert2/sweetalert2.min.css" rel="stylesheet">
 
-    <!-- Vendor Scripts -->
+    <!-- Ravaa Night Console design system (loaded last) -->
+    <link href="/assets/css/ravaa-console.css?v=20251209" rel="stylesheet">
+
+    <!-- Vendor scripts -->
     <script src="/assets/js/jquery.min.js"></script>
     <script src="/assets/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/plugins/sweetalert2/sweetalert2.all.min.js"></script>
 
-    <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            overflow-x: hidden;
-            background-color: #f7f8fa;
-        }
-        .bg-login-custom {
-            position: relative;
-            min-height: 100vh;
-            overflow: hidden;
-            background-color: #060913;
-        }
-        .parallax-bg-layer {
-            position: absolute;
-            top: -5%;
-            left: -5%;
-            width: 110%;
-            height: 110%;
-            background: url('/assets/images/bg-technology.webp') center center / cover no-repeat;
-            will-change: transform;
-            pointer-events: none;
-            z-index: 1;
-            transform: translate3d(0, 0, 0) scale(1.05);
-        }
-        .parallax-bg-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: radial-gradient(circle at center, rgba(10, 15, 30, 0.4) 0%, rgba(6, 9, 19, 0.75) 100%);
-            pointer-events: none;
-            z-index: 2;
-        }
-        .plexus-canvas-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 3;
-        }
-        .card-login {
-            border-radius: 24px;
-            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            backdrop-filter: blur(12px);
-            background: rgba(30, 41, 59, 0.72) !important;
-            position: relative;
-            z-index: 10;
-        }
-        /* =====================================================
-           LOGIN — padding form & kerapian field
-           (p-4 / p-2 / ps-0 di HTML sengaja dilepas agar aturan
-            di bawah tidak bentrok dengan !important Bootstrap)
-           ===================================================== */
-        /* Samakan radius sudut LUAR ikon (addon) dengan field.
-           Field memakai --bm-r-input (12px), addon memakai
-           --bs-border-radius (4px) -> kiri & kanan tidak sama.
-           Sudut DALAM tidak disentuh (notch Bootstrap tetap 0). */
-        .input-group > .input-group-text:first-child {
-            border-top-left-radius: var(--bm-r-input);
-            border-bottom-left-radius: var(--bm-r-input);
-        }
-        .input-group > .input-group-text:last-child {
-            border-top-right-radius: var(--bm-r-input);
-            border-bottom-right-radius: var(--bm-r-input);
-        }
-
-        .card-login {
-            padding: 34px 32px 30px;
-        }
-        .card-login .card-body {
-            padding: 0;
-        }
-        .card-login .text-center.mb-4 {
-            margin-bottom: 30px !important;
-        }
-        .card-login .form-label {
-            margin-bottom: 8px;
-            font-size: 0.82rem;
-            letter-spacing: 0.01em;
-        }
-        .card-login form > .mb-3 {
-            margin-bottom: 18px !important;
-        }
-        .card-login .input-group-text {
-            padding: 11px 13px;
-        }
-        .card-login .form-control {
-            padding: 11px 14px;
-            font-size: 0.95rem;
-        }
-        .card-login .form-select {
-            padding: 11px 42px 11px 14px;
-            font-size: 0.95rem;
-        }
-        .card-login .btn {
-            min-height: 46px;
-            border-radius: 12px;
-            margin-top: 6px;
-        }
-        /* baris notifikasi tidak menyisakan jarak saat kosong */
-        .card-login #statusLogin:empty {
-            display: none;
-        }
-
-        /* Utilitas kecil */
-        .cursor-pointer {
-            cursor: pointer;
-        }
-    </style>
-  <!-- Shim Wails runtime (harus sebelum bundle aplikasi) -->
-  <script src="/shim.js"></script>
-  <script type="module" crossorigin src="/assets/index.b45dd23f.js"></script>
+    <!-- Wails shim (must load before the application bundle) -->
+    <script src="/shim.js?v=20251209"></script>
+    <script type="module" crossorigin src="/assets/index.b45dd23f.js?v=20251209"></script>
 </head>
 
-<body class="smp-theme">
+<body class="rv-body">
 
-    <!-- ========================================== -->
-    <!-- 1. TAMPILAN AUTENTIKASI / LOGIN           -->
-    <!-- ========================================== -->
-    <div id="view-login" class="bg-login-custom d-flex align-items-center justify-content-center py-5">
-        <div id="login-parallax-bg" class="parallax-bg-layer"></div>
-        <div class="parallax-bg-overlay"></div>
-        <canvas id="login-plexus-canvas" class="plexus-canvas-layer"></canvas>
-        <div class="container position-relative" style="z-index: 10;">
-            <div class="row justify-content-center">
-                <div class="col-12 col-md-8 col-lg-5 col-xl-4">
-                    <div class="card card-login">
-                        <div class="card-body">
-                            <div class="text-center mb-4">
-                                <div class="mb-3">
-                                    <img src="/assets/images/logo.png" alt="Logo Ravaa eRapor Helper" style="width: 76px; height: 76px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));">
-                                </div>
-                                <h4 class="fw-bold text-dark mb-1">Ravaa eRapor Helper</h4>
-                                <p class="text-muted small mb-0">Manajemen e-Rapor SMP & Tarik Data Dapodik</p>
-                            </div>
-
-                            <div id="statusLogin" class="text-center mb-3 fw-bold small"></div>
-
-                            <form id="frm-data" autocomplete="off">
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-muted">Pengguna</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light border-end-0"><i class="bx bx-user text-muted"></i></span>
-                                        <input type="text" class="form-control border-start-0" id="username" placeholder="Username e-Rapor" required>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-muted">Kata Sandi</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light border-end-0"><i class="bx bx-lock-alt text-muted"></i></span>
-                                        <input type="text" class="form-control border-start-0 border-end-0 bm-password" id="password" placeholder="Kata sandi" required autocomplete="off">
-                                        <span class="input-group-text bg-light border-start-0 cursor-pointer" id="togglePassword">
-                                            <i class="bx bx-hide text-muted" id="iconEye"></i>
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-muted">Sekolah</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light border-end-0"><i class="bx bx-buildings text-muted"></i></span>
-                                        <select class="form-select border-start-0" id="sekolahid" required>
-                                            <option value="">Memuat data sekolah...</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div class="mb-4">
-                                    <label class="form-label small fw-semibold text-muted">Semester</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light border-end-0"><i class="bx bx-calendar text-muted"></i></span>
-                                        <select class="form-select border-start-0" id="semester" required>
-                                            <option value="">Memuat semester...</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div class="d-grid mb-2">
-                                    <button type="submit" class="btn btn-primary py-2 fw-semibold radius-10" id="btnMasuk">
-                                        <i class="bx bx-log-in-circle me-1"></i> Masuk Aplikasi
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                    <div class="text-center mt-3 text-white-50 small">
-                        Support by Ravaa Creative &copy; 2026 &middot; <span id="loginVersion">v2.20</span>
+    <!-- ================================================================
+         1. AUTHENTICATION
+         ================================================================ -->
+    <div id="view-login" class="rv-auth d-flex">
+        <section class="rv-auth__brand" aria-hidden="true">
+            <div class="rv-auth__brandinner">
+                <div class="rv-auth__logo">
+                    <img src="/assets/images/logo.png" alt="Logo Ravaa eRapor Helper">
+                    <div>
+                        <strong>Ravaa eRapor Helper</strong>
+                        <span>School Data Console</span>
                     </div>
                 </div>
+
+                <span class="rv-eyebrow">Ravaa Creative · 2026</span>
+                <h1>Konsol data<br><span>sekolah Anda.</span></h1>
+                <p class="rv-auth__lead">
+                    Kelola data murid, guru, rombel, dan pembelajaran — lalu sinkronkan
+                    detail penting dari Dapodik tanpa meninggalkan satu layar.
+                </p>
+
+                <ul class="rv-auth__features">
+                    <li>
+                        <i class="bx bx-sync"></i>
+                        <div>
+                            <strong>Sinkron Dapodik</strong>
+                            <span>Alamat, kontak, orang tua/wali, dan data pelengkap.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <i class="bx bx-check-shield"></i>
+                        <div>
+                            <strong>Data manual tetap aman</strong>
+                            <span>Hanya field kosong yang diisi; koreksi manual tidak ditimpa.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <i class="bx bx-time-five"></i>
+                        <div>
+                            <strong>Sesi tahan refresh</strong>
+                            <span>Kembali ke tab terakhir, logout otomatis saat idle.</span>
+                        </div>
+                    </li>
+                </ul>
+
+                <div class="rv-auth__status">
+                    <span class="rv-dot"></span>
+                    Sesi aman · logout otomatis setelah 30 menit
+                </div>
             </div>
-        </div>
+        </section>
+
+        <section class="rv-auth__panel">
+            <div class="rv-auth__card">
+                <div class="rv-auth__minibrand">
+                    <img src="/assets/images/logo.png" alt="Logo Ravaa eRapor Helper">
+                    <div>
+                        <strong>Ravaa eRapor Helper</strong>
+                        <span>School Data Console</span>
+                    </div>
+                </div>
+
+                <div class="rv-auth__head">
+                    <span class="rv-eyebrow">Masuk aplikasi</span>
+                    <h2>Selamat datang kembali</h2>
+                    <p>Gunakan akun Administrator e-Rapor sekolah Anda.</p>
+                </div>
+
+                <div id="statusLogin" class="text-center fw-bold small"></div>
+
+                <form id="frm-data" autocomplete="off">
+                    <div class="rv-field">
+                        <label class="form-label" for="username">Pengguna</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bx bx-user"></i></span>
+                            <input type="text" class="form-control" id="username" placeholder="Username e-Rapor" required>
+                        </div>
+                    </div>
+
+                    <div class="rv-field">
+                        <label class="form-label" for="password">Kata Sandi</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bx bx-lock-alt"></i></span>
+                            <input type="text" class="form-control bm-password" id="password" placeholder="Kata sandi" required autocomplete="off">
+                            <span class="input-group-text cursor-pointer" id="togglePassword" role="button" tabindex="0" aria-label="Tampilkan atau sembunyikan kata sandi">
+                                <i class="bx bx-hide" id="iconEye"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="rv-field">
+                        <label class="form-label" for="sekolahid">Sekolah</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bx bx-buildings"></i></span>
+                            <select class="form-select" id="sekolahid" required>
+                                <option value="">Memuat data sekolah...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="rv-field">
+                        <label class="form-label" for="semester">Semester</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bx bx-calendar"></i></span>
+                            <select class="form-select" id="semester" required>
+                                <option value="">Memuat semester...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="btnMasuk">
+                        <i class="bx bx-log-in-circle me-1"></i> Masuk Aplikasi
+                    </button>
+                </form>
+
+                <div class="rv-auth__foot">
+                    Support by Ravaa Creative &copy; 2026 &middot; <span id="loginVersion">v2.20</span>
+                </div>
+            </div>
+        </section>
     </div>
 
-    <!-- ========================================== -->
-    <!-- 2. TAMPILAN DASHBOARD APLIKASI UTAMA      -->
-    <!-- ========================================== -->
-    <div id="view-app" class="d-none flex-column" style="min-height: 100vh;">
-        <!-- Top Navbar -->
-        <header class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm px-3 py-2 sticky-top">
-            <div class="container-fluid">
-                <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="javascript:void(0);">
-                    <img src="/assets/images/logo.png" alt="Logo Ravaa eRapor Helper" style="width: 32px; height: 32px; object-fit: contain;" >
-                    <span>Ravaa eRapor Helper</span>
-                </a>
-                <div class="d-flex align-items-center gap-3 ms-auto">
-                    <div class="text-end d-none d-md-block text-white">
-                        <div class="fw-bold small" id="info-sekolah">-</div>
-                        <div class="text-white-50" style="font-size: 0.8rem;" id="info-semester">-</div>
+    <!-- ================================================================
+         2. APPLICATION SHELL
+         ================================================================ -->
+    <div id="view-app" class="rv-shell d-none">
+        <!-- Command rail -->
+        <aside class="rv-rail">
+            <div class="rv-rail__brand">
+                <img class="rv-rail__logo" src="/assets/images/logo.png" alt="Logo Ravaa eRapor Helper">
+                <div class="rv-rail__brandtext">
+                    <span class="rv-rail__name">Ravaa</span>
+                    <span class="rv-rail__sub">eRapor Helper</span>
+                </div>
+                <span class="rv-rail__version"><span class="rv-dot"></span>Live</span>
+            </div>
+
+            <div class="rv-rail__school">
+                <span class="rv-eyebrow rv-eyebrow--muted">Sekolah aktif</span>
+                <strong id="info-sekolah">-</strong>
+                <span id="info-semester">-</span>
+            </div>
+
+            <nav class="rv-nav" id="v-pills-tab" role="tablist" aria-label="Navigasi utama">
+                <div class="rv-nav__group"><span>Ringkasan</span></div>
+                <button class="rv-nav__item nav-link active text-start d-flex align-items-center" id="nav-dashboard" data-tab="dashboard" type="button" role="tab" aria-selected="true">
+                    <span class="rv-nav__num">01</span>
+                    <i class="bx bxs-dashboard"></i>
+                    <span class="rv-nav__label">Dashboard</span>
+                </button>
+
+                <div class="rv-nav__group"><span>Data</span></div>
+                <button class="rv-nav__item nav-link text-start d-flex align-items-center" id="nav-murid" data-tab="murid" type="button" role="tab" aria-selected="false">
+                    <span class="rv-nav__num">02</span>
+                    <i class="bx bx-id-card"></i>
+                    <span class="rv-nav__label">Data Murid</span>
+                </button>
+                <button class="rv-nav__item nav-link text-start d-flex align-items-center" id="nav-guru" data-tab="guru" type="button" role="tab" aria-selected="false">
+                    <span class="rv-nav__num">03</span>
+                    <i class="bx bx-user"></i>
+                    <span class="rv-nav__label">Data Guru</span>
+                </button>
+                <button class="rv-nav__item nav-link text-start d-flex align-items-center" id="nav-kelas" data-tab="kelas" type="button" role="tab" aria-selected="false">
+                    <span class="rv-nav__num">04</span>
+                    <i class="bx bx-group"></i>
+                    <span class="rv-nav__label">Wali Kelas</span>
+                </button>
+
+                <div class="rv-nav__group"><span>Akademik</span></div>
+                <button class="rv-nav__item nav-link text-start d-flex align-items-center" id="nav-anggotakelas" data-tab="anggotakelas" type="button" role="tab" aria-selected="false">
+                    <span class="rv-nav__num">05</span>
+                    <i class="bx bx-user-pin"></i>
+                    <span class="rv-nav__label">Anggota Kelas</span>
+                </button>
+                <button class="rv-nav__item nav-link text-start d-flex align-items-center" id="nav-pembelajaran" data-tab="pembelajaran" type="button" role="tab" aria-selected="false">
+                    <span class="rv-nav__num">06</span>
+                    <i class="bx bx-book-reader"></i>
+                    <span class="rv-nav__label">Pembelajaran</span>
+                </button>
+
+                <div class="rv-nav__group"><span>Sinkronisasi</span></div>
+                <button class="rv-nav__item nav-link text-start d-flex align-items-center" id="nav-tarikalamat" data-tab="tarikalamat" type="button" role="tab" aria-selected="false">
+                    <span class="rv-nav__num">07</span>
+                    <i class="bx bx-map-pin"></i>
+                    <span class="rv-nav__label">Tarik Data</span>
+                </button>
+            </nav>
+
+            <div class="rv-rail__user">
+                <div class="rv-user">
+                    <span class="rv-user__avatar"><i class="bx bx-user"></i></span>
+                    <div class="rv-user__meta">
+                        <strong id="info-username">Admin</strong>
+                        <span id="info-level">Administrator</span>
                     </div>
-                    <div class="border-start border-white border-opacity-25 ps-3 d-flex align-items-center gap-2">
-                        <div class="text-white text-end d-none d-sm-block">
-                            <span class="d-block fw-bold small" id="info-username">Admin</span>
-                            <span class="badge bg-light text-primary" style="font-size: 0.7rem;" id="info-level">Administrator</span>
-                        </div>
-                        <button type="button" class="btn btn-warning btn-sm radius-10 px-3 ms-2 fw-semibold text-dark shadow-sm" id="btnTraktirKopi" title="Traktir Kopi Ravaa Creative">
-                            <i class="bx bx-coffee me-1"></i> Traktir Kopi Ravaa Creative
-                        </button>
-                        <button type="button" class="btn btn-danger btn-sm radius-10 px-3 ms-1" id="btnKeluar" title="Keluar">
-                            <i class="bx bx-log-out me-1"></i> Keluar
-                        </button>
-                    </div>
+                </div>
+                <div class="rv-user__actions">
+                    <button type="button" class="rv-iconbtn" id="btnTraktirKopi" title="Traktir Kopi Ravaa Creative">
+                        <i class="bx bx-coffee"></i><span class="rv-sr">Traktir Kopi</span>
+                    </button>
+                    <button type="button" class="rv-iconbtn rv-iconbtn--danger" id="btnKeluar" title="Keluar">
+                        <i class="bx bx-log-out"></i><span class="rv-sr">Keluar</span>
+                    </button>
                 </div>
             </div>
-        </header>
 
-        <!-- Main Workspace -->
-        <div class="container-fluid py-4 flex-grow-1 px-4">
-            <div class="row">
-                <!-- Sidebar Navigasi -->
-                <div class="col-12 col-md-3 col-lg-2 mb-4">
-                    <div class="card border-0 shadow-sm radius-10 p-2">
-                        <div class="nav flex-column nav-pills gap-1" id="v-pills-tab" role="tablist">
-                            <button class="nav-link active text-start d-flex align-items-center" id="nav-dashboard" data-tab="dashboard">
-                                <i class="bx bxs-dashboard fs-5 me-2"></i> Dashboard
-                            </button>
-                            <button class="nav-link text-start d-flex align-items-center" id="nav-murid" data-tab="murid">
-                                <i class="bx bx-id-card fs-5 me-2"></i> Data Murid
-                            </button>
-                            <button class="nav-link text-start d-flex align-items-center" id="nav-guru" data-tab="guru">
-                                <i class="bx bx-user fs-5 me-2"></i> Data Guru
-                            </button>
-                            <button class="nav-link text-start d-flex align-items-center" id="nav-kelas" data-tab="kelas">
-                                <i class="bx bx-group fs-5 me-2"></i> Wali Kelas
-                            </button>
-                            <button class="nav-link text-start d-flex align-items-center" id="nav-anggotakelas" data-tab="anggotakelas">
-                                <i class="bx bx-user-pin fs-5 me-2"></i> Anggota Kelas
-                            </button>
-                            <button class="nav-link text-start d-flex align-items-center" id="nav-pembelajaran" data-tab="pembelajaran">
-                                <i class="bx bx-book-reader fs-5 me-2"></i> Pembelajaran
-                            </button>
-                            <button class="nav-link text-start d-flex align-items-center" id="nav-tarikalamat" data-tab="tarikalamat">
-                                <i class="bx bx-map-pin fs-5 me-2"></i> Tarik Data
-                            </button>
+            <div class="rv-rail__foot">
+                <span class="rv-dot"></span>
+                Sesi aman · idle 30 menit
+            </div>
+        </aside>
+
+        <!-- Workspace -->
+        <div class="rv-main">
+            <main class="rv-content">
+
+                <!-- ================= DASHBOARD ================= -->
+                <div id="pane-dashboard" class="tab-pane-content">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Ringkasan</span>
+                            <h1>Beranda Sekolah</h1>
+                            <p class="rv-pagehead__desc">Profil sekolah, jumlah data inti, dan pintasan pekerjaan yang paling sering dibutuhkan.</p>
                         </div>
-                    </div>
-                </div>
+                    </header>
 
-                <!-- Konten Tab Panes -->
-                <div class="col-12 col-md-9 col-lg-10">
-
-                    <!-- ================= TAB 1: DASHBOARD ================= -->
-                    <div id="pane-dashboard" class="tab-pane-content">
-                        <!-- Info Sekolah & Stat Ringkasan -->
-                        <div class="row g-3 mb-4">
-                            <div class="col-12 col-lg-7">
-                                <div class="card h-100">
-                                    <div class="card-header py-3 d-flex align-items-center gap-2">
-                                        <span class="bm-accent-bar"></span>
-                                        <h6 class="mb-0 fw-bold"><i class="bx bx-buildings me-2"></i>Profil Sekolah</h6>
+                    <div class="rv-dash">
+                        <div class="rv-dash__col">
+                            <section class="rv-panel rv-schoolcard">
+                                <div class="rv-schoolcard__top">
+                                    <div>
+                                        <span class="rv-eyebrow">Identitas sekolah</span>
+                                        <h2 id="stat-nama-sekolah">-</h2>
+                                        <p class="rv-schoolcard__addr" id="stat-alamat">-</p>
                                     </div>
-                                    <div class="card-body">
-                                        <table class="table table-borderless mb-0">
-                                            <tbody>
-                                                <tr>
-                                                    <td width="30%" class="text-muted">Nama Sekolah</td>
-                                                    <td width="5%">:</td>
-                                                    <td class="fw-semibold text-dark" id="stat-nama-sekolah">-</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="text-muted">NPSN</td>
-                                                    <td>:</td>
-                                                    <td class="fw-semibold" id="stat-npsn">-</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="text-muted">Kepala Sekolah</td>
-                                                    <td>:</td>
-                                                    <td class="fw-semibold text-primary" id="stat-nama-ks">-</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="text-muted">NIP KS</td>
-                                                    <td>:</td>
-                                                    <td class="fw-semibold" id="stat-nip-ks">-</td>
-                                                </tr>
-                                                <tr>
-                                                    <td class="text-muted">Alamat</td>
-                                                    <td>:</td>
-                                                    <td class="text-muted" id="stat-alamat">-</td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
+                                    <span class="rv-badge rv-badge--blue">NPSN <b id="stat-npsn">-</b></span>
+                                </div>
+
+                                <div class="rv-facts">
+                                    <div class="rv-fact">
+                                        <span>Kepala Sekolah</span>
+                                        <strong id="stat-nama-ks">-</strong>
+                                        <small>NIP <span id="stat-nip-ks">-</span></small>
+                                    </div>
+                                    <div class="rv-fact">
+                                        <span>Status konsol</span>
+                                        <strong>Terhubung ke e-Rapor</strong>
+                                        <small>Database lokal aktif</small>
                                     </div>
                                 </div>
-                            </div>
+                            </section>
 
-                            <div class="col-12 col-lg-5">
-                                <div class="row g-3">
-                                    <div class="col-6">
-                                        <div class="bm-stat bm-stat--blue h-100">
-                                            <div class="bm-stat__icon"><i class="bx bxs-group"></i></div>
-                                            <div class="min-w-0">
-                                                <p class="bm-stat__label">Total Murid</p>
-                                                <h3 class="bm-stat__value" id="stat-siswa">0</h3>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="bm-stat bm-stat--rose h-100">
-                                            <div class="bm-stat__icon"><i class="bx bxs-user-detail"></i></div>
-                                            <div class="min-w-0">
-                                                <p class="bm-stat__label">Guru & KS</p>
-                                                <h3 class="bm-stat__value" id="stat-guru">0</h3>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="bm-stat bm-stat--amber h-100">
-                                            <div class="bm-stat__icon"><i class="bx bxs-door-open"></i></div>
-                                            <div class="min-w-0">
-                                                <p class="bm-stat__label">Rombel</p>
-                                                <h3 class="bm-stat__value" id="stat-rombel">0</h3>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="bm-stat bm-stat--green h-100">
-                                            <div class="bm-stat__icon"><i class="bx bxs-book-reader"></i></div>
-                                            <div class="min-w-0">
-                                                <p class="bm-stat__label">Pembelajaran</p>
-                                                <h3 class="bm-stat__value" id="stat-pem">0</h3>
-                                            </div>
+                            <section class="rv-panel">
+                                <div class="rv-panel__head">
+                                    <div class="rv-panel__title">
+                                        <i class="bx bx-bolt-circle"></i>
+                                        <div>
+                                            <h2>Aksi cepat</h2>
+                                            <p>Langsung menuju pekerjaan yang perlu diselesaikan.</p>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ================= TAB 1.5: DATA MURID ================= -->
-                    <div id="pane-murid" class="tab-pane-content" style="display: none;">
-                        <div class="card">
-                            <div class="card-header bg-transparent py-3">
-                                <div>
-                                    <h6 class="mb-0 text-uppercase fw-bold text-primary">
-                                        <i class="bx bx-id-card me-2"></i>Daftar Murid Aktif &amp; Data Pelengkap
-                                    </h6>
-                                </div>
-                            </div>
-                            <div class="card-body">
-                                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                    <button type="button" class="btn btn-primary btn-sm radius-30 px-3" id="btnPerbaikiStatusAnak">
-                                        <i class="bx bx-check-shield me-1"></i> Perbaiki Status Anak
-                                    </button>
-                                    <button type="button" class="btn btn-info text-white btn-sm radius-30 px-3" id="btnIsiAlamatOrtu">
-                                        <i class="bx bx-copy-alt me-1"></i> Isi Alamat Ortu
-                                    </button>
-                                    <select id="filterKelasMurid" class="form-select form-select-sm w-auto">
-                                        <option value="">-- Semua Kelas --</option>
-                                    </select>
-                                    <select id="filterStatusMurid" class="form-select form-select-sm w-auto">
-                                        <option value="">-- Semua Kondisi --</option>
-                                        <option value="status_kosong">Status Anak Kosong</option>
-                                        <option value="ortu_kosong">Alamat Ortu Kosong</option>
-                                    </select>
-                                    <span class="badge badge-soft-primary px-2 py-1" id="badgeTotalMurid">0 Murid</span>
-                                    <div class="input-group input-group-sm ms-auto" style="width: 300px;">
-                                        <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                        <input type="text" id="searchMurid" class="form-control" placeholder="Cari data...">
-                                    </div>
-                                </div>
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0" id="tabelMurid">
-                                        <thead>
-                                            <tr class="text-center">
-                                                <th width="5%">No</th>
-                                                <th class="text-start">Nama Murid</th>
-                                                <th>NIS / NISN</th>
-                                                <th width="6%">JK</th>
-                                                <th width="11%">Kelas</th>
-                                                <th width="14%">Status Anak</th>
-                                                <th width="12%">Alamat Ortu</th>
-                                                <th width="10%">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbodyMurid">
-                                            <tr><td colspan="8" class="text-center py-4 text-muted">Memuat data murid...</td></tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ================= TAB 2: DATA GURU ================= -->
-                    <div id="pane-guru" class="tab-pane-content" style="display: none;">
-                        <div class="card">
-                            <div class="card-header bg-transparent py-3">
-                                <div>
-                                    <h6 class="mb-0 text-uppercase fw-bold text-primary">
-                                        <i class="bx bx-user me-2"></i>Daftar Guru & Tenaga Pendidik
-                                    </h6>
-                                </div>
-                            </div>
-                            <div class="card-body">
-                                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                    <button type="button" class="btn btn-primary btn-sm radius-30 px-3" id="btnBukaModalTambahGuru">
-                                        <i class="bx bx-user-plus me-1"></i> Tambah Guru Lokal
-                                    </button>
-                                    <button type="button" class="btn btn-info text-white btn-sm radius-30 px-3" id="btnBukaModalKelolaLokal">
-                                        <i class="bx bx-cog me-1"></i> Kelola Guru Lokal
-                                    </button>
-<div class="input-group input-group-sm ms-auto" style="width: 300px;">
-                                        <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                        <input type="text" id="searchGuru" class="form-control" placeholder="Cari data...">
-                                    </div>
-                                </div>
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0" id="tabelGuru">
-                                        <thead>
-                                            <tr class="text-center">
-                                                <th width="5%">No</th>
-                                                <th class="text-start">Nama Lengkap & Gelar</th>
-                                                <th>NIP</th>
-                                                <th>NUPTK</th>
-                                                <th>JK</th>
-                                                <th>Status</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbodyGuru">
-                                            <tr><td colspan="6" class="text-center py-4 text-muted">Memuat data guru...</td></tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ================= TAB 3: WALI KELAS ================= -->
-                    <div id="pane-kelas" class="tab-pane-content" style="display: none;">
-                        <div class="card">
-                            <div class="card-header bg-transparent py-3">
-                                <div>
-                                    <h6 class="mb-0 text-uppercase fw-bold text-primary">
-                                        <i class="bx bx-group me-2"></i>Daftar Rombongan Belajar & Wali Kelas
-                                    </h6>
-                                </div>
-                            </div>
-                            <div class="card-body">
-                                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-<div class="input-group input-group-sm ms-auto" style="width: 300px;">
-                                        <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                        <input type="text" id="searchKelas" class="form-control" placeholder="Cari data...">
-                                    </div>
-                                </div>
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0" id="tabelKelas">
-                                        <thead>
-                                            <tr class="text-center">
-                                                <th width="5%">No</th>
-                                                <th>Nama Rombel</th>
-                                                <th>Jenis</th>
-                                                <th>Tingkat</th>
-                                                <th class="text-start">Wali Kelas / Pembina</th>
-                                                <th>Jml Murid</th>
-                                                <th width="10%">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbodyKelas">
-                                            <tr><td colspan="7" class="text-center py-4 text-muted">Memuat data kelas...</td></tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ================= TAB 4: PEMBELAJARAN ================= -->
-                    <div id="pane-pembelajaran" class="tab-pane-content" style="display: none;">
-                        <div class="card">
-                            <div class="card-header bg-transparent py-3">
-                                <div>
-                                    <h6 class="mb-0 text-uppercase fw-bold text-primary">
-                                        <i class="bx bx-book-reader me-2"></i>Daftar Pembelajaran Mata Pelajaran
-                                    </h6>
-                                </div>
-                            </div>
-                            <div class="card-body">
-                                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                    <select id="filterMapel" class="form-select form-select-sm w-auto" style="min-width: 220px;">
-                                        <option value="">-- Semua Mata Pelajaran --</option>
-                                    </select>
-                                    <select id="filterKelas" class="form-select form-select-sm w-auto" style="min-width: 170px;">
-                                        <option value="">-- Semua Rombel --</option>
-                                    </select>
-<div class="input-group input-group-sm ms-auto" style="width: 300px;">
-                                        <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                        <input type="text" id="searchPem" class="form-control" placeholder="Cari data...">
-                                    </div>
-                                </div>
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0" id="tabelPem">
-                                        <thead>
-                                            <tr class="text-center">
-                                                <th width="5%">No</th>
-                                                <th class="text-start">Mata Pelajaran</th>
-                                                <th>Tingkat / Rombel</th>
-                                                <th class="text-start">Guru Pengampu</th>
-                                                <th width="12%">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbodyPem">
-                                            <tr><td colspan="5" class="text-center py-4 text-muted">Memuat data pembelajaran...</td></tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- ================= TAB 5: ANGGOTA KELAS ================= -->
-                    <div id="pane-anggotakelas" class="tab-pane-content" style="display: none;">
-                        <div class="card">
-                            <div class="card-header bg-transparent py-3">
-                                <div>
-                                    <h6 class="mb-0 text-uppercase fw-bold text-primary">
-                                        <i class="bx bx-user-pin me-2"></i>Manajemen Anggota Kelas
-                                    </h6>
-                                </div>
-                            </div>
-                            <div class="card-body">
-                                <!-- Baris filter: sebaris dengan ringkasan & aksi, tanpa kotak baru -->
-                                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                    <select id="filterAnggotaKelas" class="form-select form-select-sm w-auto" style="min-width: 190px;">
-                                        <option value="">-- Pilih Kelas Asal --</option>
-                                    </select>
-                                    <span class="badge bg-primary fs-6 px-3 py-2" id="badgeTotalAnggota">0 Murid</span>
-                                    <span class="text-muted small d-inline-flex align-items-baseline" id="labelSelectedAnggota"><span id="selectedCount" class="bm-count">0</span><span>&nbsp;murid dipilih</span></span>
-                                    <div class="d-flex flex-wrap align-items-center gap-2 ms-2">
-                                        <label class="form-label mb-0 small fw-bold text-secondary">Pindahkan ke:</label>
-                                        <select id="selectTargetKelasBatch" class="form-select form-select-sm w-auto" style="min-width: 170px;">
-                                            <option value="">-- Pilih Kelas Tujuan --</option>
-                                        </select>
-                                        <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1" id="btnPindahBatch" disabled>
-                                            <i class="bx bx-transfer-alt"></i> Pindahkan Murid Terpilih
+                                <div class="rv-panel__body">
+                                    <div class="rv-quick">
+                                        <button type="button" class="rv-quick__item" data-go-tab="murid" data-filter-status="status_kosong">
+                                            <span class="rv-quick__icon"><i class="bx bx-check-shield"></i></span>
+                                            <span>
+                                                <strong>Lengkapi status anak</strong>
+                                                <small>Filter murid yang belum diatur</small>
+                                            </span>
+                                            <i class="bx bx-right-arrow-alt"></i>
+                                        </button>
+                                        <button type="button" class="rv-quick__item" data-go-tab="murid" data-filter-status="ortu_kosong">
+                                            <span class="rv-quick__icon"><i class="bx bx-copy-alt"></i></span>
+                                            <span>
+                                                <strong>Alamat ortu kosong</strong>
+                                                <small>Tinjau data yang belum terisi</small>
+                                            </span>
+                                            <i class="bx bx-right-arrow-alt"></i>
+                                        </button>
+                                        <button type="button" class="rv-quick__item" data-go-tab="tarikalamat">
+                                            <span class="rv-quick__icon"><i class="bx bx-sync"></i></span>
+                                            <span>
+                                                <strong>Tarik data Dapodik</strong>
+                                                <small>Sinkronkan data murid terbaru</small>
+                                            </span>
+                                            <i class="bx bx-right-arrow-alt"></i>
                                         </button>
                                     </div>
-                                    <div class="input-group input-group-sm ms-auto" style="width: 300px;">
-                                        <span class="input-group-text"><i class="bx bx-search"></i></span>
-                                        <input type="text" id="searchAnggota" class="form-control" placeholder="Cari data...">
+                                </div>
+                            </section>
+                        </div>
+
+                        <div class="rv-dash__col">
+                            <div class="rv-stats">
+                                <article class="rv-stat rv-stat--blue">
+                                    <span class="rv-stat__index">01</span>
+                                    <span class="rv-stat__icon"><i class="bx bxs-group"></i></span>
+                                    <div class="min-w-0">
+                                        <span class="rv-stat__label">Total Murid</span>
+                                        <strong class="rv-stat__value" id="stat-siswa">0</strong>
+                                    </div>
+                                </article>
+                                <article class="rv-stat rv-stat--rose">
+                                    <span class="rv-stat__index">02</span>
+                                    <span class="rv-stat__icon"><i class="bx bxs-user-detail"></i></span>
+                                    <div class="min-w-0">
+                                        <span class="rv-stat__label">Guru &amp; KS</span>
+                                        <strong class="rv-stat__value" id="stat-guru">0</strong>
+                                    </div>
+                                </article>
+                                <article class="rv-stat rv-stat--amber">
+                                    <span class="rv-stat__index">03</span>
+                                    <span class="rv-stat__icon"><i class="bx bxs-door-open"></i></span>
+                                    <div class="min-w-0">
+                                        <span class="rv-stat__label">Rombel</span>
+                                        <strong class="rv-stat__value" id="stat-rombel">0</strong>
+                                    </div>
+                                </article>
+                                <article class="rv-stat rv-stat--mint">
+                                    <span class="rv-stat__index">04</span>
+                                    <span class="rv-stat__icon"><i class="bx bxs-book-reader"></i></span>
+                                    <div class="min-w-0">
+                                        <span class="rv-stat__label">Pembelajaran</span>
+                                        <strong class="rv-stat__value" id="stat-pem">0</strong>
+                                    </div>
+                                </article>
+                            </div>
+
+                            <section class="rv-panel">
+                                <div class="rv-panel__head">
+                                    <div class="rv-panel__title">
+                                        <i class="bx bx-lock-alt"></i>
+                                        <div>
+                                            <h2>Sesi &amp; keamanan</h2>
+                                            <p>Perilaku sesi yang berlaku di konsol ini.</p>
+                                        </div>
                                     </div>
                                 </div>
-
-                                <div class="table-responsive">
-                                    <table class="table table-striped table-hover align-middle mb-0" id="tabelAnggota">
-                                        <thead>
-                                            <tr class="text-center">
-                                                <th width="4%">
-                                                    <input type="checkbox" class="form-check-input" id="checkAllAnggota">
-                                                </th>
-                                                <th width="5%">No</th>
-                                                <th width="12%">NIS</th>
-                                                <th width="14%">NISN</th>
-                                                <th class="text-start">Nama Murid</th>
-                                                <th width="8%">JK</th>
-                                                <th width="14%">Kelas Saat Ini</th>
-                                                <th width="14%">Aksi</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbodyAnggota">
-                                            <tr><td colspan="8" class="text-center py-4 text-muted">Silakan pilih kelas terlebih dahulu untuk melihat daftar anggota murid.</td></tr>
-                                        </tbody>
-                                    </table>
+                                <div class="rv-panel__body">
+                                    <div class="rv-facts">
+                                        <div class="rv-fact">
+                                            <span>Auto-logout</span>
+                                            <strong>30 menit idle</strong>
+                                            <small>Aktivitas apa pun memperpanjang sesi</small>
+                                        </div>
+                                        <div class="rv-fact">
+                                            <span>Penyimpanan sesi</span>
+                                            <strong>Di server</strong>
+                                            <small>Tetap aktif saat halaman di-refresh</small>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
+                            </section>
                         </div>
                     </div>
-
-                    <!-- ================= TAB 6: TARIK ALAMAT DAPODIK ================= -->
-                    <div id="pane-tarikalamat" class="tab-pane-content" style="display: none;">
-                        <div class="card mb-4">
-                            <div class="card-header bg-transparent py-3">
-                                <h6 class="mb-0 text-uppercase fw-bold text-primary">
-                                    <i class="bx bx-map-pin me-2"></i>Tarik Data Murid dari Dapodik
-                                </h6>
-                            </div>
-                            <div class="card-body p-4">
-                                <!-- Status Koneksi Dapodik & e-Rapor -->
-                                <div class="row g-3 mb-4">
-                                    <div class="col-12 col-md-6">
-                                        <div class="p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between">
-                                            <div class="d-flex align-items-center">
-                                                <div class="avatar-sm bg-primary text-white rounded-circle p-2 me-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
-                                                    <i class="bx bx-server fs-4"></i>
-                                                </div>
-                                                <div>
-                                                    <h6 class="mb-0 fw-bold">Database Dapodik</h6>
-                                                    <small class="text-muted" id="labelDapoInfo">Sistem Pendataan Dapodik</small>
-                                                </div>
-                                            </div>
-                                            <span class="badge bg-secondary" id="badgeStatusDapo">Mengecek...</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-6">
-                                        <div class="p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between">
-                                            <div class="d-flex align-items-center">
-                                                <div class="avatar-sm bg-success text-white rounded-circle p-2 me-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
-                                                    <i class="bx bx-data fs-4"></i>
-                                                </div>
-                                                <div>
-                                                    <h6 class="mb-0 fw-bold">Database e-Rapor</h6>
-                                                    <small class="text-muted">Aplikasi e-Rapor SMP</small>
-                                                </div>
-                                            </div>
-                                            <span class="badge bg-success" id="badgeStatusErapor">Terhubung</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Box Aksi Sinkronisasi -->
-                                <div class="card border radius-10 mb-4 bg-light shadow-none">
-                                    <div class="card-body p-4">
-                                        <h6 class="fw-bold text-dark mb-3">Eksekusi Penarikan Data</h6>
-                                        <p class="text-muted small mb-3">
-                                            Sinkronisasi data murid dari Dapodik ke e-Rapor: alamat lengkap, nomor telepon, nama & pekerjaan orang tua/wali, sekolah asal, anak ke, dan kelas diterima. Data yang sudah diisi manual tidak ditimpa.
-                                        </p>
-
-                                        <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-                                            <button type="button" class="btn btn-primary px-4 py-2 d-flex align-items-center gap-2" id="btnMulaiTarik">
-                                                <i class="bx bx-sync fs-5"></i> Mulai Tarik Data
-                                            </button>
-                                            <span class="small text-muted" id="hintTarikStatus"></span>
-                                        </div>
-
-                                        <!-- Progress Bar Card -->
-                                        <div id="containerProgressTarik" style="display: none;" class="mt-4 p-3 border bm-progress-card">
-                                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
-                                                    <span class="small fw-bold text-primary" id="textProgressTarik">Memulai proses...</span>
-                                                </div>
-                                                <span class="badge bg-primary fs-6 px-3 py-1" id="persenProgressTarik">0%</span>
-                                            </div>
-                                            <div class="progress" style="height: 16px; border-radius: 8px;">
-                                                <div id="barProgressTarik" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%; font-size: 11px; font-weight: bold;"></div>
-                                            </div>
-                                            <div class="mt-2 text-muted small d-flex justify-content-between align-items-center">
-                                                <span id="detailProgressTarik">Sedang membaca dan menyinkronkan alamat...</span>
-                                                <span class="badge bg-light text-secondary border" id="badgeCounterTarik">0 / 0</span>
-                                            </div>
-                                        </div>
-
-                                        <!-- Pesan Hasil -->
-                                        <div id="alertHasilTarik" class="alert mt-3 mb-0" style="display: none;"></div>
-                                    </div>
-                                </div>
-
-                                <!-- Petunjuk Teknis -->
-                                <div class="alert alert-info border-0 radius-10 d-flex align-items-center mb-0">
-                                    <i class="bx bx-info-circle fs-3 me-3 text-info"></i>
-                                    <div class="small">
-                                        <strong>Catatan:</strong> e-Rapor membaca data alamat langsung dari database Dapodik melalui jaringan, sehingga Dapodik boleh terpasang di komputer/server lain. Jika status <em>Tidak Terhubung</em>, periksa pengaturan koneksi database Dapodik (DAPODIK_DSN). Jika <em>Terhubung</em> tetapi 0 alamat, berarti database Dapodik belum berisi data peserta didik.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
-            </div>
-        </div>
 
-        <footer class="text-center py-3 text-muted small mt-auto border-top">
-            Support by Ravaa Creative &copy; 2026 &middot; <span id="footerVersionApp">v2.20</span>
-        </footer>
+                <!-- ================= DATA MURID ================= -->
+                <div id="pane-murid" class="tab-pane-content" style="display: none;">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Data</span>
+                            <h1>Data Murid</h1>
+                            <p class="rv-pagehead__desc">Identitas aktif dan kelengkapan data pelengkap siswa. Gunakan filter untuk menemukan data yang belum terisi.</p>
+                        </div>
+                    </header>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel__head">
+                            <div class="rv-panel__title">
+                                <i class="bx bx-id-card"></i>
+                                <div>
+                                    <h2>Daftar murid aktif</h2>
+                                    <p>Klik <b>Ubah</b> untuk melengkapi data per murid.</p>
+                                </div>
+                            </div>
+                            <span class="rv-badge rv-badge--blue" id="badgeTotalMurid">0 Murid</span>
+                        </div>
+
+                        <div class="rv-toolbar">
+                            <div class="rv-toolbar__group">
+                                <button type="button" class="btn btn-primary btn-sm" id="btnPerbaikiStatusAnak">
+                                    <i class="bx bx-check-shield me-1"></i> Perbaiki Status Anak
+                                </button>
+                                <button type="button" class="btn btn-info btn-sm text-white" id="btnIsiAlamatOrtu">
+                                    <i class="bx bx-copy-alt me-1"></i> Isi Alamat Ortu
+                                </button>
+                                <select id="filterKelasMurid" class="form-select form-select-sm">
+                                    <option value="">-- Semua Kelas --</option>
+                                </select>
+                                <select id="filterStatusMurid" class="form-select form-select-sm">
+                                    <option value="">-- Semua Kondisi --</option>
+                                    <option value="status_kosong">Status Anak Kosong</option>
+                                    <option value="ortu_kosong">Alamat Ortu Kosong</option>
+                                </select>
+                            </div>
+                            <div class="rv-search">
+                                <i class="bx bx-search"></i>
+                                <input type="text" id="searchMurid" class="form-control form-control-sm" placeholder="Cari nama, NIS, NISN, atau kelas...">
+                            </div>
+                        </div>
+
+                        <div class="table-responsive rv-tablewrap">
+                            <table class="table table-hover align-middle mb-0" id="tabelMurid">
+                                <thead>
+                                    <tr>
+                                        <th width="5%" class="text-center">No</th>
+                                        <th class="text-start">Nama Murid</th>
+                                        <th class="text-center">NIS / NISN</th>
+                                        <th width="6%" class="text-center">JK</th>
+                                        <th width="11%" class="text-center">Kelas</th>
+                                        <th width="14%" class="text-center">Status Anak</th>
+                                        <th width="12%" class="text-center">Alamat Ortu</th>
+                                        <th width="10%" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyMurid">
+                                    <tr><td colspan="8" class="text-center py-4 text-muted">Memuat data murid...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ================= DATA GURU ================= -->
+                <div id="pane-guru" class="tab-pane-content" style="display: none;">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Data</span>
+                            <h1>Data Guru</h1>
+                            <p class="rv-pagehead__desc">Daftar guru dan tenaga pendidik, termasuk guru lokal yang ditambahkan manual.</p>
+                        </div>
+                    </header>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel__head">
+                            <div class="rv-panel__title">
+                                <i class="bx bx-user"></i>
+                                <div>
+                                    <h2>Guru &amp; tenaga pendidik</h2>
+                                    <p>Guru lokal dapat diaktifkan atau dinonaktifkan tanpa menghapus data.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rv-toolbar">
+                            <div class="rv-toolbar__group">
+                                <button type="button" class="btn btn-primary btn-sm" id="btnBukaModalTambahGuru">
+                                    <i class="bx bx-user-plus me-1"></i> Tambah Guru Lokal
+                                </button>
+                                <button type="button" class="btn btn-info btn-sm text-white" id="btnBukaModalKelolaLokal">
+                                    <i class="bx bx-cog me-1"></i> Kelola Guru Lokal
+                                </button>
+                            </div>
+                            <div class="rv-search">
+                                <i class="bx bx-search"></i>
+                                <input type="text" id="searchGuru" class="form-control form-control-sm" placeholder="Cari nama, NIP, atau NUPTK...">
+                            </div>
+                        </div>
+
+                        <div class="table-responsive rv-tablewrap">
+                            <table class="table table-hover align-middle mb-0" id="tabelGuru">
+                                <thead>
+                                    <tr>
+                                        <th width="5%" class="text-center">No</th>
+                                        <th class="text-start">Nama Lengkap &amp; Gelar</th>
+                                        <th class="text-center">NIP</th>
+                                        <th class="text-center">NUPTK</th>
+                                        <th class="text-center">JK</th>
+                                        <th class="text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyGuru">
+                                    <tr><td colspan="6" class="text-center py-4 text-muted">Memuat data guru...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ================= WALI KELAS ================= -->
+                <div id="pane-kelas" class="tab-pane-content" style="display: none;">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Data</span>
+                            <h1>Wali Kelas</h1>
+                            <p class="rv-pagehead__desc">Rombongan belajar beserta wali kelas atau pembina yang ditetapkan.</p>
+                        </div>
+                    </header>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel__head">
+                            <div class="rv-panel__title">
+                                <i class="bx bx-group"></i>
+                                <div>
+                                    <h2>Rombongan belajar</h2>
+                                    <p>Periksa jumlah murid dan wali kelas tiap rombel.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rv-toolbar">
+                            <div class="rv-search ms-auto">
+                                <i class="bx bx-search"></i>
+                                <input type="text" id="searchKelas" class="form-control form-control-sm" placeholder="Cari rombel, kurikulum, atau wali kelas...">
+                            </div>
+                        </div>
+
+                        <div class="table-responsive rv-tablewrap">
+                            <table class="table table-hover align-middle mb-0" id="tabelKelas">
+                                <thead>
+                                    <tr>
+                                        <th width="5%" class="text-center">No</th>
+                                        <th class="text-center">Nama Rombel</th>
+                                        <th class="text-center">Jenis</th>
+                                        <th class="text-center">Tingkat</th>
+                                        <th class="text-start">Wali Kelas / Pembina</th>
+                                        <th class="text-center">Jml Murid</th>
+                                        <th width="10%" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyKelas">
+                                    <tr><td colspan="7" class="text-center py-4 text-muted">Memuat data kelas...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ================= PEMBELAJARAN ================= -->
+                <div id="pane-pembelajaran" class="tab-pane-content" style="display: none;">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Akademik</span>
+                            <h1>Pembelajaran</h1>
+                            <p class="rv-pagehead__desc">Atur guru pengampu per mata pelajaran dan rombel. Filter tetap aktif setelah setiap perubahan.</p>
+                        </div>
+                    </header>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel__head">
+                            <div class="rv-panel__title">
+                                <i class="bx bx-book-reader"></i>
+                                <div>
+                                    <h2>Daftar pembelajaran</h2>
+                                    <p>Pilih mapel dan kelas, lalu ubah guru pengampu tanpa kehilangan filter.</p>
+                                </div>
+                            </div>
+                            <span class="rv-badge rv-badge--blue" id="badgeTotalPem">0 baris</span>
+                        </div>
+
+                        <div class="rv-toolbar">
+                            <div class="rv-toolbar__group">
+                                <select id="filterMapel" class="form-select form-select-sm">
+                                    <option value="">-- Semua Mata Pelajaran --</option>
+                                </select>
+                                <select id="filterKelas" class="form-select form-select-sm">
+                                    <option value="">-- Semua Rombel --</option>
+                                </select>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btnResetFilterPem" title="Kembali ke semua mapel dan rombel">
+                                    <i class="bx bx-reset me-1"></i> Reset Filter
+                                </button>
+                            </div>
+                            <div class="rv-search">
+                                <i class="bx bx-search"></i>
+                                <input type="text" id="searchPem" class="form-control form-control-sm" placeholder="Cari mapel, kelas, atau guru...">
+                            </div>
+                        </div>
+
+                        <div class="rv-toolbar__hint">
+                            <i class="bx bx-pin"></i>
+                            Filter dan pencarian dipertahankan saat Anda menyimpan perubahan guru. Gunakan <b>Reset Filter</b> untuk kembali ke semua data.
+                        </div>
+
+                        <div class="table-responsive rv-tablewrap">
+                            <table class="table table-hover align-middle mb-0" id="tabelPem">
+                                <thead>
+                                    <tr>
+                                        <th width="5%" class="text-center">No</th>
+                                        <th class="text-start">Mata Pelajaran</th>
+                                        <th class="text-center">Tingkat / Rombel</th>
+                                        <th class="text-start">Guru Pengampu</th>
+                                        <th width="12%" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyPem">
+                                    <tr><td colspan="5" class="text-center py-4 text-muted">Memuat data pembelajaran...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ================= ANGGOTA KELAS ================= -->
+                <div id="pane-anggotakelas" class="tab-pane-content" style="display: none;">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Akademik</span>
+                            <h1>Anggota Kelas</h1>
+                            <p class="rv-pagehead__desc">Pindahkan murid antar rombel secara satuan atau sekaligus dalam satu proses.</p>
+                        </div>
+                    </header>
+
+                    <section class="rv-panel">
+                        <div class="rv-panel__head">
+                            <div class="rv-panel__title">
+                                <i class="bx bx-user-pin"></i>
+                                <div>
+                                    <h2>Manajemen anggota kelas</h2>
+                                    <p>Pilih kelas asal, centang murid, lalu tentukan kelas tujuan.</p>
+                                </div>
+                            </div>
+                            <span class="rv-badge rv-badge--blue" id="badgeTotalAnggota">0 Murid</span>
+                        </div>
+
+                        <div class="rv-toolbar">
+                            <div class="rv-toolbar__group">
+                                <select id="filterAnggotaKelas" class="form-select form-select-sm">
+                                    <option value="">-- Pilih Kelas Asal --</option>
+                                </select>
+                                <span class="rv-badge" id="labelSelectedAnggota"><span id="selectedCount" class="bm-count">0</span><span>&nbsp;murid dipilih</span></span>
+                                <label class="form-label mb-0 ms-1" for="selectTargetKelasBatch">Pindahkan ke:</label>
+                                <select id="selectTargetKelasBatch" class="form-select form-select-sm">
+                                    <option value="">-- Pilih Kelas Tujuan --</option>
+                                </select>
+                                <button type="button" class="btn btn-primary btn-sm" id="btnPindahBatch" disabled>
+                                    <i class="bx bx-transfer-alt me-1"></i> Pindahkan Murid Terpilih
+                                </button>
+                            </div>
+                            <div class="rv-search">
+                                <i class="bx bx-search"></i>
+                                <input type="text" id="searchAnggota" class="form-control form-control-sm" placeholder="Cari nama, NIS, atau NISN...">
+                            </div>
+                        </div>
+
+                        <div class="table-responsive rv-tablewrap">
+                            <table class="table table-hover align-middle mb-0" id="tabelAnggota">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center">
+                                            <input type="checkbox" class="form-check-input" id="checkAllAnggota" aria-label="Pilih semua murid">
+                                        </th>
+                                        <th width="5%" class="text-center">No</th>
+                                        <th width="12%" class="text-center">NIS</th>
+                                        <th width="14%" class="text-center">NISN</th>
+                                        <th class="text-start">Nama Murid</th>
+                                        <th width="8%" class="text-center">JK</th>
+                                        <th width="14%" class="text-center">Kelas Saat Ini</th>
+                                        <th width="14%" class="text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyAnggota">
+                                    <tr><td colspan="8" class="text-center py-4 text-muted">Silakan pilih kelas terlebih dahulu untuk melihat daftar anggota murid.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ================= TARIK DATA DAPODIK ================= -->
+                <div id="pane-tarikalamat" class="tab-pane-content" style="display: none;">
+                    <header class="rv-pagehead">
+                        <div>
+                            <span class="rv-eyebrow">Sinkronisasi</span>
+                            <h1>Tarik Data Dapodik</h1>
+                            <p class="rv-pagehead__desc">Lengkapi data murid di e-Rapor dari database Dapodik. Data yang sudah diisi manual tidak ditimpa.</p>
+                        </div>
+                    </header>
+
+                    <div class="rv-syncgrid">
+                        <section class="rv-panel rv-syncstatus">
+                            <div class="rv-panel__title">
+                                <i class="bx bx-plug"></i>
+                                <div>
+                                    <h2>Status koneksi</h2>
+                                    <p>Periksa sumber dan tujuan data sebelum menjalankan proses.</p>
+                                </div>
+                            </div>
+
+                            <div class="rv-syncstatus__list">
+                                <div class="rv-status">
+                                    <span class="rv-status__icon"><i class="bx bx-server"></i></span>
+                                    <div class="rv-status__meta">
+                                        <strong>Database Dapodik</strong>
+                                        <small id="labelDapoInfo">Sistem Pendataan Dapodik</small>
+                                    </div>
+                                    <span class="badge bg-secondary" id="badgeStatusDapo">Mengecek...</span>
+                                </div>
+                                <div class="rv-status rv-status--mint">
+                                    <span class="rv-status__icon"><i class="bx bx-data"></i></span>
+                                    <div class="rv-status__meta">
+                                        <strong>Database e-Rapor</strong>
+                                        <small>Aplikasi e-Rapor SMP</small>
+                                    </div>
+                                    <span class="badge bg-success" id="badgeStatusErapor">Terhubung</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="rv-panel rv-syncaction">
+                            <div class="rv-steps">
+                                <span><b>01</b> Periksa</span>
+                                <span><b>02</b> Tarik data</span>
+                                <span><b>03</b> Verifikasi</span>
+                            </div>
+                            <h2>Eksekusi penarikan data</h2>
+                            <p>
+                                Sinkronisasi alamat lengkap, nomor telepon, nama &amp; pekerjaan orang tua/wali,
+                                sekolah asal, anak ke, dan kelas diterima. Field yang sudah berisi akan dilewati
+                                agar koreksi manual tetap aman.
+                            </p>
+
+                            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                                <button type="button" class="btn btn-primary" id="btnMulaiTarik">
+                                    <i class="bx bx-sync me-1"></i> Mulai Tarik Data
+                                </button>
+                                <span class="small text-muted" id="hintTarikStatus"></span>
+                            </div>
+
+                            <div id="containerProgressTarik" style="display: none;" class="rv-progress-card">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                        <span class="small fw-bold text-primary" id="textProgressTarik">Memulai proses...</span>
+                                    </div>
+                                    <span class="badge bg-primary" id="persenProgressTarik">0%</span>
+                                </div>
+                                <div class="progress" style="height: 12px;">
+                                    <div id="barProgressTarik" class="progress-bar bg-primary" role="progressbar" style="width: 0%;"></div>
+                                </div>
+                                <div class="mt-2 text-muted small d-flex justify-content-between align-items-center gap-2">
+                                    <span id="detailProgressTarik">Sedang membaca dan menyinkronkan data...</span>
+                                    <span class="badge bg-light text-secondary border" id="badgeCounterTarik">0 / 0</span>
+                                </div>
+                            </div>
+
+                            <div id="alertHasilTarik" class="alert mt-3 mb-0" style="display: none;"></div>
+                        </section>
+                    </div>
+
+                    <div class="rv-note">
+                        <i class="bx bx-info-circle"></i>
+                        <div>
+                            <strong>Catatan:</strong> e-Rapor membaca data langsung dari database Dapodik melalui jaringan,
+                            jadi Dapodik boleh terpasang di komputer/server lain. Jika status <em>Tidak Terhubung</em>,
+                            periksa <code>DAPODIK_DSN</code>. Jika <em>Terhubung</em> tetapi 0 data, berarti database
+                            Dapodik belum berisi peserta didik.
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+
+            <footer class="rv-footer">
+                <span>Support by Ravaa Creative &copy; 2026</span>
+                <span><span id="footerVersionApp">v2.20</span> · Ravaa Night Console</span>
+            </footer>
+        </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: TAMBAH GURU LOKAL                   -->
-    <!-- ========================================== -->
+    <!-- ================================================================
+         MODALS
+         ================================================================ -->
+
+    <!-- Tambah Guru Lokal -->
     <div class="modal fade" id="modalTambahGuru" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fs-6 fw-bold"><i class="bx bx-user-plus me-2"></i>Tambah Guru Lokal</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-user-plus me-2"></i>Tambah Guru Lokal</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <form id="formTambahGuru">
-                    <div class="modal-body p-4">
+                    <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Nama Lengkap (tanpa gelar)</label>
+                            <label class="form-label" for="namaGuruBaru">Nama Lengkap (tanpa gelar)</label>
                             <input type="text" id="namaGuruBaru" class="form-control" placeholder="Contoh: Budi Santoso" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">NIP (Opsional)</label>
+                            <label class="form-label" for="nipGuruBaru">NIP (opsional)</label>
                             <input type="text" id="nipGuruBaru" class="form-control" placeholder="Kosongkan jika belum ada">
                         </div>
                         <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label class="form-label fw-bold small">Tempat Lahir</label>
+                                <label class="form-label" for="tempatLahirGuruBaru">Tempat Lahir</label>
                                 <input type="text" id="tempatLahirGuruBaru" class="form-control" placeholder="Kota lahir" required>
                             </div>
                             <div class="col-6">
-                                <label class="form-label fw-bold small">Tanggal Lahir</label>
+                                <label class="form-label" for="tanggalLahirGuruBaru">Tanggal Lahir</label>
                                 <input type="date" id="tanggalLahirGuruBaru" class="form-control" required>
                             </div>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label fw-bold small">Jenis Kelamin</label>
+                            <label class="form-label">Jenis Kelamin</label>
                             <div class="d-flex gap-4">
                                 <div class="form-check">
                                     <input class="form-check-input" type="radio" name="jkGuruBaru" id="jkL" value="L" checked>
@@ -759,35 +839,33 @@
                             </div>
                         </div>
                     </div>
-                    <div class="modal-footer bg-light border-top-0">
-                        <button type="button" class="btn btn-secondary radius-10" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary radius-10 px-4" id="btnSimpanGuruLokal">Simpan Guru Lokal</button>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" id="btnSimpanGuruLokal">Simpan Guru Lokal</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: KELOLA STATUS GURU LOKAL           -->
-    <!-- ========================================== -->
+    <!-- Kelola Guru Lokal -->
     <div class="modal fade" id="modalKelolaLokal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title fs-6 fw-bold"><i class="bx bx-cog me-2"></i>Kelola Guru Lokal</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-cog me-2"></i>Kelola Guru Lokal</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
-                <div class="modal-body p-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
                         <span class="text-muted small">Aktifkan untuk menampilkan guru di e-Rapor, atau ubah ke Pending.</span>
-                        <button type="button" class="btn btn-outline-primary btn-sm radius-10" id="btnToggleAllLokal">
-                            <i class="bx bx-transfer-alt me-1"></i> Beralih Semua (Aktif/Pending)
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="btnToggleAllLokal">
+                            <i class="bx bx-transfer-alt me-1"></i> Beralih Semua
                         </button>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
+                            <thead>
                                 <tr>
                                     <th>Nama Guru</th>
                                     <th>Status Aktivasi</th>
@@ -800,121 +878,121 @@
                         </table>
                     </div>
                 </div>
-                <div class="modal-footer bg-light border-top-0">
-                    <button type="button" class="btn btn-primary radius-10 px-4" data-bs-dismiss="modal">Tutup</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: UBAH WALI KELAS                    -->
-    <!-- ========================================== -->
+    <!-- Ubah Wali Kelas -->
     <div class="modal fade" id="modalEditWalas" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fs-6 fw-bold"><i class="bx bx-edit me-2"></i>Ubah Wali Kelas / Pembina</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-edit me-2"></i>Ubah Wali Kelas / Pembina</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <form id="formEditWalas">
                     <input type="hidden" id="editRombelID">
-                    <div class="modal-body p-4">
-                        <div class="alert alert-light border border-primary border-opacity-25 rounded p-3 mb-3">
+                    <div class="modal-body">
+                        <div class="alert alert-light mb-3">
                             <div class="d-flex align-items-center">
                                 <i class="bx bx-building fs-2 text-primary me-3"></i>
                                 <div>
                                     <div class="small text-muted">Rombongan Belajar:</div>
                                     <h6 class="mb-0 fw-bold text-dark" id="editRombelNama">-</h6>
-                                    <span class="badge bg-primary text-white mt-1" id="editRombelJenis">-</span>
+                                    <span class="badge bg-primary mt-1" id="editRombelJenis">-</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Pilih Wali Kelas / Pembina</label>
+                            <label class="form-label" for="editWalasPTK">Pilih Wali Kelas / Pembina</label>
                             <select id="editWalasPTK" class="form-select" required>
                                 <option value="">-- Pilih Guru --</option>
                             </select>
                         </div>
                     </div>
-                    <div class="modal-footer bg-light border-top-0">
-                        <button type="button" class="btn btn-secondary radius-10" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary radius-10 px-4" id="btnSimpanWalas">Simpan Perubahan</button>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" id="btnSimpanWalas">Simpan Perubahan</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- MODAL: UBAH GURU PEMBELAJARAN             -->
-    <!-- ========================================== -->
+    <!-- Ubah Guru Pembelajaran -->
     <div class="modal fade" id="modalEditPembelajaran" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fs-6 fw-bold"><i class="bx bx-edit me-2"></i>Ubah Guru Mata Pelajaran</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-edit me-2"></i>Ubah Guru Mata Pelajaran</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <form id="formEditPem">
                     <input type="hidden" id="editPemID">
-                    <div class="modal-body p-4">
-                        <div class="alert alert-light border border-primary border-opacity-25 rounded p-3 mb-3">
+                    <div class="modal-body">
+                        <div class="alert alert-light mb-3">
                             <div class="d-flex align-items-center">
                                 <i class="bx bx-book-reader fs-2 text-primary me-3"></i>
                                 <div>
                                     <div class="small text-muted">Mata Pelajaran:</div>
                                     <h6 class="mb-0 fw-bold text-dark" id="editPemMapel">-</h6>
-                                    <span class="badge bg-primary text-white mt-1" id="editPemKelas">-</span>
+                                    <span class="badge bg-primary mt-1" id="editPemKelas">-</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold small">Pilih Guru Pengampu</label>
+                            <label class="form-label" for="editPemPTK">Pilih Guru Pengampu</label>
                             <select id="editPemPTK" class="form-select">
                                 <option value="">-- Kosongkan (Belum Ada Guru) --</option>
                             </select>
                         </div>
+                        <p class="small text-muted mb-0">
+                            <i class="bx bx-pin me-1"></i>
+                            Filter mapel/kelas yang sedang aktif tidak akan berubah setelah penyimpanan.
+                        </p>
                     </div>
-                    <div class="modal-footer bg-light border-top-0">
-                        <button type="button" class="btn btn-secondary radius-10" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary radius-10 px-4" id="btnSimpanPem">Simpan Perubahan</button>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" id="btnSimpanPem">Simpan Perubahan</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <!-- Modal Pindah Murid (Single) -->
+    <!-- Pindah Murid (single) -->
     <div class="modal fade" id="modalPindahSiswa" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg radius-10">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fs-6 fw-bold"><i class="bx bx-transfer-alt me-2"></i>Pindahkan Murid</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-transfer-alt me-2"></i>Pindahkan Murid</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
-                <div class="modal-body p-4">
+                <div class="modal-body">
                     <input type="hidden" id="pindahAnggotaRombelId">
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small">Nama Murid</label>
-                        <input type="text" class="form-control bg-light" id="pindahNamaSiswa" readonly>
+                        <label class="form-label">Nama Murid</label>
+                        <input type="text" class="form-control" id="pindahNamaSiswa" readonly>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small">Kelas Saat Ini</label>
-                        <input type="text" class="form-control bg-light" id="pindahKelasAsal" readonly>
+                        <label class="form-label">Kelas Saat Ini</label>
+                        <input type="text" class="form-control" id="pindahKelasAsal" readonly>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-primary small">Pindahkan ke Kelas Tujuan</label>
+                        <label class="form-label" for="pindahSelectKelasTujuan">Pindahkan ke Kelas Tujuan</label>
                         <select id="pindahSelectKelasTujuan" class="form-select">
                             <option value="">-- Pilih Kelas Tujuan --</option>
                         </select>
                     </div>
                 </div>
-                <div class="modal-footer bg-light border-top-0">
-                    <button type="button" class="btn btn-secondary radius-10" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn btn-primary radius-10 px-4" id="btnSimpanPindahSingle">
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" id="btnSimpanPindahSingle">
                         <i class="bx bx-check me-1"></i>Simpan Perubahan
                     </button>
                 </div>
@@ -922,36 +1000,38 @@
         </div>
     </div>
 
-
-    <!-- Modal Ubah Data Murid (Per Murid) -->
+    <!-- Ubah Data Murid -->
     <div class="modal fade" id="modalEditMurid" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content border-0 shadow-lg radius-10">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fs-6 fw-bold"><i class="bx bx-id-card me-2"></i>Ubah Data Murid</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-id-card me-2"></i>Ubah Data Murid</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <form id="formEditMurid">
-                    <div class="modal-body p-4">
+                    <div class="modal-body">
                         <input type="hidden" id="editMuridId">
+
                         <div class="row g-2 mb-3">
                             <div class="col-md-5">
-                                <label class="form-label fw-bold text-muted small">Nama Murid</label>
-                                <input type="text" class="form-control bg-light" id="editMuridNama" readonly>
+                                <label class="form-label">Nama Murid</label>
+                                <input type="text" class="form-control" id="editMuridNama" readonly>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label fw-bold text-muted small">NIS / NISN</label>
-                                <input type="text" class="form-control bg-light" id="editMuridNisNisn" readonly>
+                                <label class="form-label">NIS / NISN</label>
+                                <input type="text" class="form-control" id="editMuridNisNisn" readonly>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label fw-bold text-muted small">Kelas</label>
-                                <input type="text" class="form-control bg-light" id="editMuridKelas" readonly>
+                                <label class="form-label">Kelas</label>
+                                <input type="text" class="form-control" id="editMuridKelas" readonly>
                             </div>
                         </div>
 
+                        <div class="rv-formsection">Alamat</div>
+
                         <div class="mb-3">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label fw-bold small mb-0">Alamat Siswa</label>
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <label class="form-label mb-0" for="editMuridAlamatSiswa">Alamat Siswa</label>
                                 <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" id="btnSalinAlamatSingle">
                                     <i class="bx bx-copy-alt me-1"></i>Salin ke Alamat Ortu
                                 </button>
@@ -959,12 +1039,33 @@
                             <input type="text" class="form-control" id="editMuridAlamatSiswa" placeholder="Alamat lengkap siswa">
                         </div>
 
-                        <hr class="my-3">
-                        <h6 class="fw-bold text-primary small text-uppercase mb-3">Data Pelengkap</h6>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-8">
+                                <label class="form-label" for="editMuridAlamatOrtu">Alamat Ortu</label>
+                                <input type="text" class="form-control" id="editMuridAlamatOrtu" placeholder="Alamat orang tua">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="editMuridTeleponOrtu">Telepon Ortu</label>
+                                <input type="text" class="form-control" id="editMuridTeleponOrtu" placeholder="Nomor telepon ortu">
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-8">
+                                <label class="form-label" for="editMuridAlamatWali">Alamat Wali</label>
+                                <input type="text" class="form-control" id="editMuridAlamatWali" placeholder="Kosongkan jika tidak ada">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="editMuridTeleponWali">Telepon Wali</label>
+                                <input type="text" class="form-control" id="editMuridTeleponWali" placeholder="Nomor telepon wali">
+                            </div>
+                        </div>
+
+                        <div class="rv-formsection">Data pelengkap</div>
 
                         <div class="row g-3 mb-3">
                             <div class="col-md-4">
-                                <label class="form-label fw-bold small">Status dalam Keluarga</label>
+                                <label class="form-label" for="editMuridStatusKel">Status dalam Keluarga</label>
                                 <select class="form-select" id="editMuridStatusKel">
                                     <option value="">-- Belum Diatur --</option>
                                     <option value="Anak Kandung">Anak Kandung</option>
@@ -973,11 +1074,11 @@
                                 </select>
                             </div>
                             <div class="col-md-2">
-                                <label class="form-label fw-bold small">Anak ke</label>
+                                <label class="form-label" for="editMuridAnakKe">Anak ke</label>
                                 <input type="number" min="0" max="999" class="form-control" id="editMuridAnakKe" placeholder="-">
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label fw-bold small">Diterima di Kelas</label>
+                                <label class="form-label" for="editMuridDiterimaKelas">Diterima di Kelas</label>
                                 <select class="form-select" id="editMuridDiterimaKelas">
                                     <option value="">-- Belum Diatur --</option>
                                     <option value="VII">VII</option>
@@ -986,36 +1087,14 @@
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label fw-bold small">Asal Sekolah</label>
+                                <label class="form-label" for="editMuridSekolahAsal">Asal Sekolah</label>
                                 <input type="text" class="form-control" id="editMuridSekolahAsal" placeholder="SD/MI asal">
                             </div>
                         </div>
-
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-8">
-                                <label class="form-label fw-bold small">Alamat Ortu</label>
-                                <input type="text" class="form-control" id="editMuridAlamatOrtu" placeholder="Alamat orang tua">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold small">Telepon Ortu</label>
-                                <input type="text" class="form-control" id="editMuridTeleponOrtu" placeholder="Nomor telepon ortu">
-                            </div>
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-md-8">
-                                <label class="form-label fw-bold small">Alamat Wali</label>
-                                <input type="text" class="form-control" id="editMuridAlamatWali" placeholder="Kosongkan jika tidak ada">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold small">Telepon Wali</label>
-                                <input type="text" class="form-control" id="editMuridTeleponWali" placeholder="Nomor telepon wali">
-                            </div>
-                        </div>
                     </div>
-                    <div class="modal-footer bg-light border-top-0">
-                        <button type="button" class="btn btn-secondary radius-10" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary radius-10 px-4" id="btnSimpanEditMurid">
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary" id="btnSimpanEditMurid">
                             <i class="bx bx-check me-1"></i>Simpan Perubahan
                         </button>
                     </div>
@@ -1024,31 +1103,23 @@
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- 3. TAMPILAN BLOKIR MASA BERLAKU            -->
-    <!-- ========================================== -->
-    <div id="view-blocked" class="bg-login-custom d-none align-items-center justify-content-center px-4 py-5">
-        <div id="blocked-parallax-bg" class="parallax-bg-layer"></div>
-        <div class="parallax-bg-overlay"></div>
-        <canvas id="blocked-plexus-canvas" class="plexus-canvas-layer"></canvas>
-        <div class="position-relative" style="z-index: 10;">
-            <div class="card p-4 p-md-5 text-center" style="max-width: 520px; width: 100%;">
-                <div class="bm-blocked-icon mx-auto mb-3">
-                    <i class="bx bx-time-five"></i>
-                </div>
-                <h4 class="fw-bold mb-2">Masa Berlaku Aplikasi Habis</h4>
-                <p class="text-muted mb-3">
-                    Silakan unduh versi terbaru dari Ravaa Creative.
-                </p>
-                <button type="button" class="btn btn-primary px-4 py-2 fw-semibold" id="btnUnduhTerbaru">
-                    <i class="bx bx-download me-1"></i> Unduh Versi Terbaru
-                </button>
-                <p class="mt-3 mb-0 small text-muted">Support by Ravaa Creative &copy; 2026 &middot; <span id="footerVersionBlocked">v2.20</span></p>
-            </div>
+    <!-- ================================================================
+         3. EXPIRY / BLOCKED VIEW
+         ================================================================ -->
+    <div id="view-blocked" class="rv-auth rv-auth--blocked d-none align-items-center justify-content-center px-4 py-5">
+        <div class="rv-blocked">
+            <span class="rv-eyebrow rv-eyebrow--muted">Masa berlaku</span>
+            <div class="bm-blocked-icon"><i class="bx bx-time-five"></i></div>
+            <h1>Masa Berlaku Aplikasi Habis</h1>
+            <p>Silakan unduh versi terbaru dari Ravaa Creative untuk melanjutkan.</p>
+            <button type="button" class="btn btn-primary" id="btnUnduhTerbaru">
+                <i class="bx bx-download me-1"></i> Unduh Versi Terbaru
+            </button>
+            <p class="mt-3 mb-0 small text-muted">Support by Ravaa Creative &copy; 2026 &middot; <span id="footerVersionBlocked">v2.20</span></p>
         </div>
     </div>
 
-    <!-- Application Script -->
-    
+    <!-- UI-only enhancements: quick actions, filter reset, small polish -->
+    <script src="/ui.js?v=20251209"></script>
 </body>
 </html>
